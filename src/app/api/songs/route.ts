@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import clientPromise from '@/lib/mongodb';
 import { Song, SongWithId } from '@/lib/types';
 import { GridFSBucket, ObjectId } from 'mongodb';
+import { Readable } from 'stream';
+
 
 export async function GET() {
   try {
@@ -45,12 +47,13 @@ export async function POST(request: Request) {
         const uploadStream = bucket.openUploadStream(audioFile.name, {
             contentType: audioFile.type,
         });
-        
-        uploadStream.end(audioBuffer);
 
         const audioFileId = await new Promise<ObjectId>((resolve, reject) => {
-            uploadStream.on('finish', () => resolve(uploadStream.id));
-            uploadStream.on('error', reject);
+            Readable.from(audioBuffer).pipe(uploadStream)
+            .on('error', reject)
+            .on('finish', () => {
+                resolve(uploadStream.id)
+            });
         });
 
         const newSong: Omit<SongWithId, '_id'> = {
