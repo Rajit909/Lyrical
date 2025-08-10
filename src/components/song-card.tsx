@@ -62,7 +62,12 @@ export function SongCard({ song }: SongCardProps) {
       </div>
 
       {isCurrentSong && lyricsToShow.length > 0 && (
-         <div className="absolute bottom-28 right-0 left-0 md:left-auto md:right-8 w-full md:w-1/2 lg:w-1/3 h-24 text-white" onClick={e => e.stopPropagation()}>
+         <div 
+          className="absolute bottom-28 right-0 left-0 md:left-auto md:right-8 w-full md:w-1/2 lg:w-1/3 h-24 text-white" 
+          onClick={e => e.stopPropagation()}
+          onWheel={e => e.stopPropagation()}
+          onTouchMove={e => e.stopPropagation()}
+        >
             <ScrollArea className="h-full w-full">
               <div className="p-4 flex flex-col items-center justify-center">
                 {lyricsToShow.map((lyric, index) => (
