@@ -42,6 +42,8 @@ interface MusicPlayerContextType {
   setSearchTerm: (term: string) => void;
   timedLyrics: TimedLyric[];
   currentLyricIndex: number;
+  isSeeking: boolean;
+  setIsSeeking: (isSeeking: boolean) => void;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
@@ -56,6 +58,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [duration, setDuration] = useState(0);
   const [carouselApi, setCarouselApi] = useState<any>(null);
   const [currentLyricIndex, setCurrentLyricIndex] = useState(-1);
+  const [isSeeking, setIsSeeking] = useState(false);
   const { toast } = useToast();
 
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -264,6 +267,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     setSearchTerm,
     timedLyrics,
     currentLyricIndex,
+    isSeeking,
+    setIsSeeking,
   };
 
   return (
