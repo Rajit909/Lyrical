@@ -8,15 +8,18 @@ import {
   useCallback,
   useEffect,
   type ReactNode,
+  useMemo,
 } from 'react';
-import type { Song } from '@/lib/types';
+import type { Song, TimedLyric } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { parseLRC } from '@/lib/utils';
 
 type AddSongData = {
     title: string;
     artist: string;
     audioFile: FileList;
     lyrics?: string;
+    timedLyrics?: string;
     coverArt?: string;
 };
 
@@ -37,6 +40,8 @@ interface MusicPlayerContextType {
   seek: (time: number) => void;
   addSong: (songData: AddSongData) => Promise<void>;
   setSearchTerm: (term: string) => void;
+  timedLyrics: TimedLyric[];
+  currentLyricIndex: number;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
@@ -50,6 +55,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [carouselApi, setCarouselApi] = useState<any>(null);
+  const [currentLyricIndex, setCurrentLyricIndex] = useState(-1);
   const { toast } = useToast();
 
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -58,6 +64,13 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
 
   const currentSong = currentSongIndex !== null ? filteredSongs[currentSongIndex] : undefined;
+  
+  const timedLyrics = useMemo(() => {
+    if (currentSong?.timedLyrics) {
+      return parseLRC(currentSong.timedLyrics);
+    }
+    return [];
+  }, [currentSong]);
 
   const fetchSongs = useCallback(async () => {
     try {
@@ -141,6 +154,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     formData.append('artist', data.artist);
     formData.append('audioFile', data.audioFile[0]);
     formData.append('lyrics', data.lyrics || '');
+    formData.append('timedLyrics', data.timedLyrics || '');
     formData.append('coverArt', data.coverArt || 'https://placehold.co/800x800.png');
     
     const response = await fetch('/api/songs', {
@@ -160,7 +174,20 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     const audio = audioRef.current;
     if (!audio) return;
 
-    const handleTimeUpdate = () => setProgress(audio.currentTime);
+    const handleTimeUpdate = () => {
+      const currentTime = audio.currentTime;
+      setProgress(currentTime);
+
+      const newLyricIndex = timedLyrics.findIndex((lyric, index) => {
+        const nextLyric = timedLyrics[index + 1];
+        return currentTime >= lyric.time && (!nextLyric || currentTime < nextLyric.time);
+      });
+
+      if (newLyricIndex !== -1 && newLyricIndex !== currentLyricIndex) {
+        setCurrentLyricIndex(newLyricIndex);
+      }
+    };
+
     const handleDurationChange = () => setDuration(audio.duration);
     const handleSongEnd = () => {
       if (currentSongIndex !== null && currentSongIndex < filteredSongs.length - 1) {
@@ -181,11 +208,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('durationchange', handleDurationChange);
       audio.removeEventListener('ended', handleSongEnd);
     };
-  }, [carouselApi, currentSongIndex, filteredSongs.length]);
+  }, [carouselApi, currentSongIndex, filteredSongs.length, timedLyrics, currentLyricIndex]);
 
   useEffect(() => {
     if (currentSong && audioRef.current) {
         audioRef.current.src = currentSong.audioSrc;
+        setCurrentLyricIndex(-1);
         if(isPlayingRef.current) {
             audioRef.current.play().catch(e => console.error("Autoplay failed", e));
         }
@@ -194,6 +222,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setIsPlaying(false);
       setProgress(0);
       setDuration(0);
+      setCurrentLyricIndex(-1);
     }
   }, [currentSong]);
   
@@ -233,6 +262,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     seek,
     addSong,
     setSearchTerm,
+    timedLyrics,
+    currentLyricIndex,
   };
 
   return (

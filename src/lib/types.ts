@@ -1,5 +1,10 @@
 import type { ObjectId } from 'mongodb';
 
+export type TimedLyric = {
+  time: number;
+  text: string;
+};
+
 export type Song = {
   id: string;
   title: string;
@@ -7,6 +12,7 @@ export type Song = {
   audioSrc: string;
   coverArt: string;
   lyrics: string;
+  timedLyrics?: string;
 };
 
 export type SongWithId = {
@@ -15,5 +21,6 @@ export type SongWithId = {
     artist: string;
     coverArt: string;
     lyrics: string;
+    timedLyrics?: string;
     audioFileId: string;
 }

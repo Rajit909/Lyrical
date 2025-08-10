@@ -22,7 +22,8 @@ import { useMusicPlayer } from '@/context/music-player-provider';
 import { useToast } from '@/hooks/use-toast';
 import { fileToDataUri } from '@/lib/utils';
 import { generateStarterLyrics } from '@/ai/flows/generate-starter-lyrics';
-import { Sparkles, Loader2 } from 'lucide-react';
+import { generateTimedLyrics } from '@/ai/flows/generate-timed-lyrics';
+import { Sparkles, Loader2, Timer } from 'lucide-react';
 
 const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg'];
 
@@ -41,6 +42,7 @@ const formSchema = z.object({
       'Only .mp3, .wav and .ogg formats are supported.'
     ),
   lyrics: z.string().optional(),
+  timedLyrics: z.string().optional(),
   coverArt: z.string().url().optional().or(z.literal('')),
 });
 
@@ -51,6 +53,7 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
   const { addSong } = useMusicPlayer();
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const {
@@ -69,6 +72,7 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
 
   const audioFile = watch('audioFile');
   const title = watch('title');
+  const lyrics = watch('lyrics');
 
   const handleGenerateLyrics = async () => {
     if (!audioFile?.[0] || !title) {
@@ -101,6 +105,37 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
     }
   };
 
+  const handleSyncLyrics = async () => {
+    if (!audioFile?.[0] || !lyrics) {
+      toast({
+        title: 'Missing Information',
+        description: 'Please provide an audio file and lyrics to sync.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsSyncing(true);
+    try {
+      const audioDataUri = await fileToDataUri(audioFile[0]);
+      const result = await generateTimedLyrics({ lyrics, audioDataUri });
+      setValue('timedLyrics', result.timedLyrics);
+      toast({
+        title: 'Lyrics Synced!',
+        description: 'Your lyrics now have timestamps.',
+      });
+    } catch (error) {
+      console.error('Error syncing lyrics:', error);
+      toast({
+        title: 'Sync Failed',
+        description: 'Could not sync lyrics. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const onSubmit = async (data: FormValues) => {
     setIsSaving(true);
     try {
@@ -130,7 +165,7 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
         <SheetHeader className="p-6">
           <SheetTitle>Add a New Song</SheetTitle>
           <SheetDescription>
-            Upload your music and use AI to kickstart your lyrics.
+            Upload your music and use AI to kickstart and sync your lyrics.
           </SheetDescription>
         </SheetHeader>
         <ScrollArea className="flex-1 px-6">
@@ -156,24 +191,38 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
               {errors.coverArt && <p className="text-sm text-destructive">{errors.coverArt.message}</p>}
             </div>
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="lyrics">Lyrics</Label>
-                <Button type="button" variant="outline" size="sm" onClick={handleGenerateLyrics} disabled={isGenerating}>
-                  {isGenerating ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="mr-2 h-4 w-4 text-primary" />
-                  )}
-                  Generate with AI
-                </Button>
+                <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateLyrics} disabled={isGenerating || isSyncing}>
+                      {isGenerating ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Sparkles className="mr-2 h-4 w-4 text-primary" />
+                      )}
+                      Generate
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={handleSyncLyrics} disabled={isSyncing || isGenerating}>
+                      {isSyncing ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Timer className="mr-2 h-4 w-4 text-primary" />
+                      )}
+                      Sync
+                    </Button>
+                </div>
               </div>
-              <Textarea id="lyrics" {...register('lyrics')} rows={10} />
+              <Textarea id="lyrics" {...register('lyrics')} rows={6} placeholder="Paste your lyrics here..." />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="timedLyrics">Timed Lyrics (LRC)</Label>
+              <Textarea id="timedLyrics" {...register('timedLyrics')} rows={6} placeholder="[00:12.34] Your lyric line..." />
             </div>
           </form>
         </ScrollArea>
         <SheetFooter className="p-6 bg-background/95 border-t">
-          <Button type="submit" form="add-song-form" className="w-full bg-primary hover:bg-primary/90" disabled={isSaving}>
-            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Button type="submit" form="add-song-form" className="w-full bg-primary hover:bg-primary/90" disabled={isSaving || isGenerating || isSyncing}>
+            {(isSaving || isGenerating || isSyncing) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save Song
           </Button>
         </SheetFooter>

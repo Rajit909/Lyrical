@@ -6,11 +6,7 @@ import { SongCard } from './song-card';
 import { Music2, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-interface VerticalCarouselProps {
-    onLyricsOpen: () => void;
-}
-
-export function VerticalCarousel({ onLyricsOpen }: VerticalCarouselProps) {
+export function VerticalCarousel() {
   const { songs, setCarouselApi } = useMusicPlayer();
   const [emblaRef, emblaApi] = useEmblaCarousel({ axis: 'y', skipSnaps: true });
   const [isLoading, setIsLoading] = useState(true);
@@ -52,7 +48,7 @@ export function VerticalCarousel({ onLyricsOpen }: VerticalCarouselProps) {
         {songs.length > 0 ? (
           songs.map((song) => (
             <div className="relative min-h-0 shrink-0 basis-full" key={song.id}>
-              <SongCard song={song} onLyricsOpen={onLyricsOpen} />
+              <SongCard song={song} />
             </div>
           ))
         ) : (

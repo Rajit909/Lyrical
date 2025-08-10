@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import clientPromise from '@/lib/mongodb';
-import { Song, SongWithId } from '@/lib/types';
+import { SongWithId } from '@/lib/types';
 import { GridFSBucket, ObjectId } from 'mongodb';
 import { Readable } from 'stream';
 
@@ -39,6 +39,7 @@ export async function POST(request: Request) {
         const title = formData.get('title') as string;
         const artist = formData.get('artist') as string;
         const lyrics = formData.get('lyrics') as string;
+        const timedLyrics = formData.get('timedLyrics') as string;
         const coverArt = formData.get('coverArt') as string;
 
         if (!audioFile || !title || !artist) {
@@ -65,17 +66,19 @@ export async function POST(request: Request) {
             title,
             artist,
             lyrics,
+            timedLyrics,
             coverArt,
             audioFileId: audioFileId.toString(),
         };
 
         const result = await db.collection('songs').insertOne(newSong);
 
-        const finalSong: Song = {
+        const finalSong = {
             id: result.insertedId.toString(),
             title,
             artist,
             lyrics,
+            timedLyrics,
             coverArt,
             audioSrc: `/api/songs/audio/${audioFileId.toString()}`
         }

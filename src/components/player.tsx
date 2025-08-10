@@ -1,10 +1,8 @@
 'use client';
 
-import { useState } from 'react';
 import { useMusicPlayer } from '@/context/music-player-provider';
 import { VerticalCarousel } from '@/components/vertical-carousel';
 import { AddSongSheet } from '@/components/add-song-sheet';
-import { LyricsSheet } from '@/components/lyrics-sheet';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/icons';
@@ -12,7 +10,6 @@ import { Plus, Search } from 'lucide-react';
 import { PlayerControls } from './player-controls';
 
 export function Player() {
-  const [lyricsOpen, setLyricsOpen] = useState(false);
   const { setSearchTerm } = useMusicPlayer();
 
   return (
@@ -40,11 +37,10 @@ export function Player() {
         </AddSongSheet>
       </header>
 
-      <VerticalCarousel onLyricsOpen={() => setLyricsOpen(true)} />
+      <VerticalCarousel />
       
       <PlayerControls />
       
-      <LyricsSheet open={lyricsOpen} onOpenChange={setLyricsOpen} />
     </div>
   );
 }
