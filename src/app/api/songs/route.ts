@@ -28,6 +28,9 @@ export async function GET() {
 export async function POST(request: Request) {
     try {
         const client = await clientPromise;
+        if (!client) {
+            throw new Error('Database connection failed');
+        }
         const db = client.db();
         const bucket = new GridFSBucket(db, { bucketName: 'audio' });
 
@@ -44,15 +47,17 @@ export async function POST(request: Request) {
 
         const audioBuffer = Buffer.from(await audioFile.arrayBuffer());
         
-        const uploadStream = bucket.openUploadStream(audioFile.name, {
-            contentType: audioFile.type,
-        });
-
         const audioFileId = await new Promise<ObjectId>((resolve, reject) => {
+            const uploadStream = bucket.openUploadStream(audioFile.name, {
+                contentType: audioFile.type,
+            });
             Readable.from(audioBuffer).pipe(uploadStream)
-            .on('error', reject)
+            .on('error', (err) => {
+                console.error('GridFS upload error:', err);
+                reject(err);
+            })
             .on('finish', () => {
-                resolve(uploadStream.id)
+                resolve(uploadStream.id);
             });
         });
 
