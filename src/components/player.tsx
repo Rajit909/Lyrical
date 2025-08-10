@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { useMusicPlayer } from '@/context/music-player-provider';
 import { VerticalCarousel } from '@/components/vertical-carousel';
-import { PlayerControls } from '@/components/player-controls';
 import { AddSongSheet } from '@/components/add-song-sheet';
 import { LyricsSheet } from '@/components/lyrics-sheet';
 import { Input } from '@/components/ui/input';
@@ -40,10 +39,8 @@ export function Player() {
         </AddSongSheet>
       </header>
 
-      <VerticalCarousel />
+      <VerticalCarousel onLyricsOpen={() => setLyricsOpen(true)} />
       
-      <PlayerControls onLyricsOpen={() => setLyricsOpen(true)} />
-
       <LyricsSheet open={lyricsOpen} onOpenChange={setLyricsOpen} />
     </div>
   );

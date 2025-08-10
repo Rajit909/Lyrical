@@ -25,8 +25,6 @@ interface MusicPlayerContextType {
   play: (index?: number) => void;
   pause: () => void;
   togglePlay: () => void;
-  nextSong: () => void;
-  prevSong: () => void;
   seek: (time: number) => void;
   addSong: (song: Omit<Song, 'id'>, audioFile: File) => void;
   setSearchTerm: (term: string) => void;
@@ -45,6 +43,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [carouselApi, setCarouselApi] = useState<any>(null);
 
   const audioRef = useRef<HTMLAudioElement>(null);
+  const isPlayingRef = useRef(isPlaying);
+  isPlayingRef.current = isPlaying;
+
 
   const currentSong = currentSongIndex !== null ? filteredSongs[currentSongIndex] : undefined;
 
@@ -89,27 +90,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [isPlaying, play, pause]);
 
-  const changeSong = useCallback((newIndex: number) => {
-    if (newIndex >= 0 && newIndex < filteredSongs.length) {
-      setCurrentSongIndex(newIndex);
-      if (carouselApi) {
-        carouselApi.scrollTo(newIndex);
-      }
-    }
-  }, [filteredSongs.length, carouselApi]);
-
-  const nextSong = useCallback(() => {
-    if(currentSongIndex === null) return;
-    const newIndex = (currentSongIndex + 1) % filteredSongs.length;
-    changeSong(newIndex);
-  }, [currentSongIndex, filteredSongs.length, changeSong]);
-
-  const prevSong = useCallback(() => {
-    if(currentSongIndex === null) return;
-    const newIndex = (currentSongIndex - 1 + filteredSongs.length) % filteredSongs.length;
-    changeSong(newIndex);
-  }, [currentSongIndex, filteredSongs.length, changeSong]);
-
   const seek = useCallback((time: number) => {
     if (audioRef.current) {
       audioRef.current.currentTime = time;
@@ -124,7 +104,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       id: new Date().getTime().toString(),
       audioSrc,
     };
-    setSongs(prev => [...prev, newSong]);
+    setSongs(prev => [newSong, ...prev]);
   }, []);
 
   useEffect(() => {
@@ -133,27 +113,24 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
     const handleTimeUpdate = () => setProgress(audio.currentTime);
     const handleDurationChange = () => setDuration(audio.duration);
-    const handleEnded = () => nextSong();
     
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('durationchange', handleDurationChange);
-    audio.addEventListener('ended', handleEnded);
 
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('durationchange', handleDurationChange);
-      audio.removeEventListener('ended', handleEnded);
     };
-  }, [nextSong]);
+  }, []);
 
   useEffect(() => {
     if (currentSong && audioRef.current) {
         audioRef.current.src = currentSong.audioSrc;
-        if(isPlaying) {
+        if(isPlayingRef.current) {
             audioRef.current.play().catch(e => console.error("Autoplay failed", e));
         }
     }
-  }, [currentSong, isPlaying]);
+  }, [currentSong]);
   
   useEffect(() => {
     if (!carouselApi) return;
@@ -161,11 +138,19 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const newIndex = carouselApi.selectedScrollSnap();
         if(currentSongIndex !== newIndex){
             setCurrentSongIndex(newIndex);
+            setIsPlaying(true); 
         }
     };
     carouselApi.on('select', onSelect);
+    
+    // Autoplay first song
+    if(filteredSongs.length > 0){
+        setIsPlaying(true);
+    }
+
+
     return () => carouselApi.off('select', onSelect);
-  }, [carouselApi, currentSongIndex]);
+  }, [carouselApi, currentSongIndex, filteredSongs.length]);
 
   return (
     <MusicPlayerContext.Provider
@@ -182,8 +167,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         play,
         pause,
         togglePlay,
-        nextSong,
-        prevSong,
         seek,
         addSong,
         setSearchTerm,
