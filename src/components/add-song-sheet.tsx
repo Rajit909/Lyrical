@@ -1,0 +1,176 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import { useForm, Controller } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+  SheetTrigger,
+} from '@/components/ui/sheet';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { ScrollArea } from './ui/scroll-area';
+import { useMusicPlayer } from '@/context/music-player-provider';
+import { useToast } from '@/hooks/use-toast';
+import { fileToDataUri } from '@/lib/utils';
+import { generateStarterLyrics } from '@/ai/flows/generate-starter-lyrics';
+import { Sparkles, Loader2 } from 'lucide-react';
+
+const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg'];
+
+const formSchema = z.object({
+  title: z.string().min(1, 'Title is required'),
+  artist: z.string().min(1, 'Artist is required'),
+  audioFile: z
+    .custom<FileList>()
+    .refine((files) => files?.length === 1, 'Audio file is required.')
+    .refine(
+      (files) => files?.[0]?.size <= 10 * 1024 * 1024,
+      `Max file size is 10MB.`
+    )
+    .refine(
+      (files) => ACCEPTED_AUDIO_TYPES.includes(files?.[0]?.type),
+      'Only .mp3, .wav and .ogg formats are supported.'
+    ),
+  lyrics: z.string().optional(),
+  coverArt: z.string().url().optional().or(z.literal('')),
+});
+
+type FormValues = z.infer<typeof formSchema>;
+
+export function AddSongSheet({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const { addSong } = useMusicPlayer();
+  const { toast } = useToast();
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const {
+    register,
+    handleSubmit,
+    control,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+        coverArt: 'https://placehold.co/800x800.png'
+    }
+  });
+
+  const audioFile = watch('audioFile');
+  const title = watch('title');
+
+  const handleGenerateLyrics = async () => {
+    if (!audioFile?.[0] || !title) {
+      toast({
+        title: 'Missing Information',
+        description: 'Please provide a title and an audio file to generate lyrics.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const audioDataUri = await fileToDataUri(audioFile[0]);
+      const result = await generateStarterLyrics({ title, audioDataUri });
+      setValue('lyrics', result.lyrics);
+      toast({
+        title: 'Lyrics Generated!',
+        description: 'Feel free to edit them as you wish.',
+      });
+    } catch (error) {
+      console.error('Error generating lyrics:', error);
+      toast({
+        title: 'Generation Failed',
+        description: 'Could not generate lyrics. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const onSubmit = (data: FormValues) => {
+    const { audioFile, ...songData } = data;
+    addSong(
+      {
+        ...songData,
+        lyrics: data.lyrics || '',
+        coverArt: data.coverArt || 'https://placehold.co/800x800.png',
+      },
+      audioFile[0]
+    );
+    toast({
+      title: 'Song Added!',
+      description: `${data.title} by ${data.artist} has been added to your library.`,
+    });
+    setOpen(false);
+  };
+
+  return (
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>{children}</SheetTrigger>
+      <SheetContent className="flex flex-col gap-0 p-0">
+        <SheetHeader className="p-6">
+          <SheetTitle>Add a New Song</SheetTitle>
+          <SheetDescription>
+            Upload your music and use AI to kickstart your lyrics.
+          </SheetDescription>
+        </SheetHeader>
+        <ScrollArea className="flex-1 px-6">
+          <form id="add-song-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div>
+              <Label htmlFor="title">Title</Label>
+              <Input id="title" {...register('title')} />
+              {errors.title && <p className="text-sm text-destructive">{errors.title.message}</p>}
+            </div>
+            <div>
+              <Label htmlFor="artist">Artist</Label>
+              <Input id="artist" {...register('artist')} />
+              {errors.artist && <p className="text-sm text-destructive">{errors.artist.message}</p>}
+            </div>
+            <div>
+              <Label htmlFor="audioFile">Audio File</Label>
+              <Input id="audioFile" type="file" accept={ACCEPTED_AUDIO_TYPES.join(',')} {...register('audioFile')} />
+              {errors.audioFile && <p className="text-sm text-destructive">{errors.audioFile.message as string}</p>}
+            </div>
+            <div>
+              <Label htmlFor="coverArt">Cover Art URL (Optional)</Label>
+              <Input id="coverArt" placeholder="https://..." {...register('coverArt')} />
+              {errors.coverArt && <p className="text-sm text-destructive">{errors.coverArt.message}</p>}
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="lyrics">Lyrics</Label>
+                <Button type="button" variant="outline" size="sm" onClick={handleGenerateLyrics} disabled={isGenerating}>
+                  {isGenerating ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="mr-2 h-4 w-4 text-primary" />
+                  )}
+                  Generate with AI
+                </Button>
+              </div>
+              <Textarea id="lyrics" {...register('lyrics')} rows={10} />
+            </div>
+          </form>
+        </ScrollArea>
+        <SheetFooter className="p-6 bg-background/95 border-t">
+          <Button type="submit" form="add-song-form" className="w-full bg-primary hover:bg-primary/90">
+            Save Song
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
+  );
+}

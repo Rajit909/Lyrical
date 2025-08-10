@@ -1,3 +1,10 @@
+import { Player } from '@/components/player';
+import { MusicPlayerProvider } from '@/context/music-player-provider';
+
 export default function Home() {
-  return <></>;
+  return (
+    <MusicPlayerProvider>
+      <Player />
+    </MusicPlayerProvider>
+  );
 }
