@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/icons';
 import { Plus, Search } from 'lucide-react';
+import { PlayerControls } from './player-controls';
 
 export function Player() {
   const [lyricsOpen, setLyricsOpen] = useState(false);
@@ -40,6 +41,8 @@ export function Player() {
       </header>
 
       <VerticalCarousel onLyricsOpen={() => setLyricsOpen(true)} />
+      
+      <PlayerControls />
       
       <LyricsSheet open={lyricsOpen} onOpenChange={setLyricsOpen} />
     </div>

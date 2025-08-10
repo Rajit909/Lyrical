@@ -12,7 +12,7 @@ interface SongCardProps {
 }
 
 export function SongCard({ song, onLyricsOpen }: SongCardProps) {
-  const { togglePlay, isPlaying, currentSong } = useMusicPlayer();
+  const { togglePlay, isPlaying, currentSong, songs } = useMusicPlayer();
   const isCurrentSong = currentSong?.id === song.id;
 
   return (
@@ -35,7 +35,7 @@ export function SongCard({ song, onLyricsOpen }: SongCardProps) {
           )}
         </div>
       )}
-      <div className="absolute bottom-28 left-4 right-4 text-white md:left-8">
+      <div className="absolute bottom-40 left-4 right-4 text-white md:left-8">
         <h2 className="text-3xl font-bold md:text-5xl font-headline">
           {song.title}
         </h2>
@@ -43,14 +43,14 @@ export function SongCard({ song, onLyricsOpen }: SongCardProps) {
           {song.artist}
         </p>
       </div>
-      <Button
+       <Button
         variant="ghost"
         size="icon"
         onClick={(e) => {
           e.stopPropagation();
           onLyricsOpen();
         }}
-        className="absolute bottom-4 right-4 text-muted-foreground hover:text-white"
+        className="absolute bottom-28 right-4 text-muted-foreground hover:text-white"
       >
         <ListMusic />
         <span className="sr-only">View Lyrics</span>

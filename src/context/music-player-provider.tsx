@@ -10,7 +10,16 @@ import {
   type ReactNode,
 } from 'react';
 import type { Song } from '@/lib/types';
-import { initialSongs } from '@/lib/songs';
+import { useToast } from '@/hooks/use-toast';
+
+type AddSongData = {
+    title: string;
+    artist: string;
+    audioFile: FileList;
+    lyrics?: string;
+    coverArt?: string;
+};
+
 
 interface MusicPlayerContextType {
   songs: Song[];
@@ -26,21 +35,22 @@ interface MusicPlayerContextType {
   pause: () => void;
   togglePlay: () => void;
   seek: (time: number) => void;
-  addSong: (song: Omit<Song, 'id'>, audioFile: File) => void;
+  addSong: (songData: AddSongData) => Promise<void>;
   setSearchTerm: (term: string) => void;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
 
 export function MusicPlayerProvider({ children }: { children: ReactNode }) {
-  const [songs, setSongs] = useState<Song[]>(initialSongs);
-  const [filteredSongs, setFilteredSongs] = useState<Song[]>(initialSongs);
+  const [songs, setSongs] = useState<Song[]>([]);
+  const [filteredSongs, setFilteredSongs] = useState<Song[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
-  const [currentSongIndex, setCurrentSongIndex] = useState<number | null>(0);
+  const [currentSongIndex, setCurrentSongIndex] = useState<number | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [duration, setDuration] = useState(0);
   const [carouselApi, setCarouselApi] = useState<any>(null);
+  const { toast } = useToast();
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const isPlayingRef = useRef(isPlaying);
@@ -48,6 +58,33 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
 
   const currentSong = currentSongIndex !== null ? filteredSongs[currentSongIndex] : undefined;
+
+  const fetchSongs = useCallback(async () => {
+    try {
+      const response = await fetch('/api/songs');
+      if (!response.ok) {
+        throw new Error('Failed to fetch songs');
+      }
+      const data: Song[] = await response.json();
+      setSongs(data);
+      if (data.length > 0) {
+        setCurrentSongIndex(0);
+      } else {
+        setCurrentSongIndex(null);
+      }
+    } catch (error) {
+      console.error(error);
+      toast({
+        title: 'Error',
+        description: 'Could not load songs from the library.',
+        variant: 'destructive',
+      })
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    fetchSongs();
+  }, [fetchSongs]);
 
   useEffect(() => {
     const lowercasedFilter = searchTerm.toLowerCase();
@@ -65,7 +102,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const play = useCallback((index?: number) => {
     const targetIndex = index ?? currentSongIndex ?? 0;
-    if (targetIndex !== null && audioRef.current) {
+    if (targetIndex !== null && filteredSongs.length > 0 && audioRef.current) {
         if(currentSongIndex !== targetIndex) {
             setCurrentSongIndex(targetIndex);
         }
@@ -73,7 +110,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
              setIsPlaying(true);
         }).catch(e => console.error("Playback failed", e));
     }
-  }, [currentSongIndex]);
+  }, [currentSongIndex, filteredSongs.length]);
 
   const pause = useCallback(() => {
     if (audioRef.current) {
@@ -83,12 +120,13 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const togglePlay = useCallback(() => {
+    if (filteredSongs.length === 0) return;
     if (isPlaying) {
       pause();
     } else {
       play();
     }
-  }, [isPlaying, play, pause]);
+  }, [isPlaying, play, pause, filteredSongs.length]);
 
   const seek = useCallback((time: number) => {
     if (audioRef.current) {
@@ -97,13 +135,24 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   
-  const addSong = useCallback((song: Omit<Song, 'id'>, audioFile: File) => {
-    const audioSrc = URL.createObjectURL(audioFile);
-    const newSong: Song = {
-      ...song,
-      id: new Date().getTime().toString(),
-      audioSrc,
-    };
+  const addSong = useCallback(async (data: AddSongData) => {
+    const formData = new FormData();
+    formData.append('title', data.title);
+    formData.append('artist', data.artist);
+    formData.append('audioFile', data.audioFile[0]);
+    formData.append('lyrics', data.lyrics || '');
+    formData.append('coverArt', data.coverArt || 'https://placehold.co/800x800.png');
+    
+    const response = await fetch('/api/songs', {
+        method: 'POST',
+        body: formData,
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to add song');
+    }
+    
+    const newSong = await response.json();
     setSongs(prev => [newSong, ...prev]);
   }, []);
 
@@ -113,15 +162,26 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
     const handleTimeUpdate = () => setProgress(audio.currentTime);
     const handleDurationChange = () => setDuration(audio.duration);
+    const handleSongEnd = () => {
+      if (currentSongIndex !== null && currentSongIndex < filteredSongs.length - 1) {
+        if (carouselApi) {
+          carouselApi.scrollNext();
+        }
+      } else {
+        setIsPlaying(false);
+      }
+    };
     
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('durationchange', handleDurationChange);
+    audio.addEventListener('ended', handleSongEnd);
 
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('durationchange', handleDurationChange);
+      audio.removeEventListener('ended', handleSongEnd);
     };
-  }, []);
+  }, [carouselApi, currentSongIndex, filteredSongs.length]);
 
   useEffect(() => {
     if (currentSong && audioRef.current) {
@@ -129,6 +189,11 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         if(isPlayingRef.current) {
             audioRef.current.play().catch(e => console.error("Autoplay failed", e));
         }
+    } else if (!currentSong && audioRef.current) {
+      audioRef.current.src = '';
+      setIsPlaying(false);
+      setProgress(0);
+      setDuration(0);
     }
   }, [currentSong]);
   
@@ -138,40 +203,40 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const newIndex = carouselApi.selectedScrollSnap();
         if(currentSongIndex !== newIndex){
             setCurrentSongIndex(newIndex);
-            setIsPlaying(true); 
+            if (filteredSongs.length > 0) {
+              setIsPlaying(true); 
+            }
         }
     };
     carouselApi.on('select', onSelect);
-    
-    // Autoplay first song
-    if(filteredSongs.length > 0){
-        setIsPlaying(true);
-    }
 
-
-    return () => carouselApi.off('select', onSelect);
+    return () => {
+      if (carouselApi.off) {
+        carouselApi.off('select', onSelect)
+      }
+    };
   }, [carouselApi, currentSongIndex, filteredSongs.length]);
 
+  const value = {
+    songs: filteredSongs,
+    currentSong,
+    currentSongIndex,
+    isPlaying,
+    progress,
+    duration,
+    audioRef,
+    carouselApi,
+    setCarouselApi,
+    play,
+    pause,
+    togglePlay,
+    seek,
+    addSong,
+    setSearchTerm,
+  };
+
   return (
-    <MusicPlayerContext.Provider
-      value={{
-        songs: filteredSongs,
-        currentSong,
-        currentSongIndex,
-        isPlaying,
-        progress,
-        duration,
-        audioRef,
-        carouselApi,
-        setCarouselApi,
-        play,
-        pause,
-        togglePlay,
-        seek,
-        addSong,
-        setSearchTerm,
-      }}
-    >
+    <MusicPlayerContext.Provider value={value}>
       {children}
       <audio ref={audioRef} />
     </MusicPlayerContext.Provider>

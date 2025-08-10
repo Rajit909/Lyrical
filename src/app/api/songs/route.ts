@@ -1,0 +1,81 @@
+import { NextResponse } from 'next/server';
+import clientPromise from '@/lib/mongodb';
+import { Song, SongWithId } from '@/lib/types';
+import { GridFSBucket, ObjectId } from 'mongodb';
+
+export async function GET() {
+  try {
+    const client = await clientPromise;
+    const db = client.db();
+    const songs = await db.collection<SongWithId>('songs').find({}).toArray();
+
+    const songsWithAudioSrc = songs.map(song => ({
+      ...song,
+      id: song._id.toString(),
+      audioSrc: `/api/songs/audio/${song.audioFileId}`,
+      _id: undefined, // remove _id
+    }));
+
+    return NextResponse.json(songsWithAudioSrc);
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: 'Unable to fetch songs' }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+    try {
+        const client = await clientPromise;
+        const db = client.db();
+        const bucket = new GridFSBucket(db, { bucketName: 'audio' });
+
+        const formData = await request.formData();
+        const audioFile = formData.get('audioFile') as File;
+        const title = formData.get('title') as string;
+        const artist = formData.get('artist') as string;
+        const lyrics = formData.get('lyrics') as string;
+        const coverArt = formData.get('coverArt') as string;
+
+        if (!audioFile || !title || !artist) {
+            return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
+        }
+
+        const audioBuffer = Buffer.from(await audioFile.arrayBuffer());
+        
+        const uploadStream = bucket.openUploadStream(audioFile.name, {
+            contentType: audioFile.type,
+        });
+        
+        uploadStream.end(audioBuffer);
+
+        const audioFileId = await new Promise<ObjectId>((resolve, reject) => {
+            uploadStream.on('finish', () => resolve(uploadStream.id));
+            uploadStream.on('error', reject);
+        });
+
+        const newSong: Omit<SongWithId, '_id'> = {
+            title,
+            artist,
+            lyrics,
+            coverArt,
+            audioFileId: audioFileId.toString(),
+        };
+
+        const result = await db.collection('songs').insertOne(newSong);
+
+        const finalSong: Song = {
+            id: result.insertedId.toString(),
+            title,
+            artist,
+            lyrics,
+            coverArt,
+            audioSrc: `/api/songs/audio/${audioFileId.toString()}`
+        }
+
+        return NextResponse.json(finalSong, { status: 201 });
+
+    } catch (e) {
+        console.error('Failed to create song:', e);
+        return NextResponse.json({ error: 'Failed to create song' }, { status: 500 });
+    }
+}

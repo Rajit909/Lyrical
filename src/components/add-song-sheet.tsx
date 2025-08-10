@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -51,14 +51,15 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
   const { addSong } = useMusicPlayer();
   const { toast } = useToast();
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const {
     register,
     handleSubmit,
-    control,
     watch,
     setValue,
     formState: { errors },
+    reset,
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -100,21 +101,26 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
     }
   };
 
-  const onSubmit = (data: FormValues) => {
-    const { audioFile, ...songData } = data;
-    addSong(
-      {
-        ...songData,
-        lyrics: data.lyrics || '',
-        coverArt: data.coverArt || 'https://placehold.co/800x800.png',
-      },
-      audioFile[0]
-    );
-    toast({
-      title: 'Song Added!',
-      description: `${data.title} by ${data.artist} has been added to your library.`,
-    });
-    setOpen(false);
+  const onSubmit = async (data: FormValues) => {
+    setIsSaving(true);
+    try {
+        await addSong(data);
+        toast({
+            title: 'Song Added!',
+            description: `${data.title} by ${data.artist} has been added to your library.`,
+        });
+        reset();
+        setOpen(false);
+    } catch (error) {
+        console.error("Failed to add song:", error);
+        toast({
+            title: 'Error',
+            description: 'Failed to add the song. Please try again.',
+            variant: 'destructive',
+        });
+    } finally {
+        setIsSaving(false);
+    }
   };
 
   return (
@@ -166,7 +172,8 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
           </form>
         </ScrollArea>
         <SheetFooter className="p-6 bg-background/95 border-t">
-          <Button type="submit" form="add-song-form" className="w-full bg-primary hover:bg-primary/90">
+          <Button type="submit" form="add-song-form" className="w-full bg-primary hover:bg-primary/90" disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save Song
           </Button>
         </SheetFooter>
