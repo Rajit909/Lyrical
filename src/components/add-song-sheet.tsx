@@ -23,7 +23,9 @@ import { useToast } from '@/hooks/use-toast';
 import { fileToDataUri } from '@/lib/utils';
 import { generateStarterLyrics } from '@/ai/flows/generate-starter-lyrics';
 import { generateTimedLyrics } from '@/ai/flows/generate-timed-lyrics';
-import { Sparkles, Loader2, Timer } from 'lucide-react';
+import { generateBanner } from '@/ai/flows/generate-banner';
+import { Sparkles, Loader2, Timer, Image as ImageIcon } from 'lucide-react';
+import Image from 'next/image';
 
 const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg'];
 
@@ -43,7 +45,7 @@ const formSchema = z.object({
     ),
   lyrics: z.string().optional(),
   timedLyrics: z.string().optional(),
-  coverArt: z.string().url().optional().or(z.literal('')),
+  coverArt: z.string().optional().or(z.literal('')),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -52,8 +54,9 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const { addSong } = useMusicPlayer();
   const { toast } = useToast();
-  const [isGenerating, setIsGenerating] = useState(false);
+  const [isGeneratingLyrics, setIsGeneratingLyrics] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [isGeneratingBanner, setIsGeneratingBanner] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const {
@@ -66,13 +69,15 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-        coverArt: 'https://placehold.co/800x800.png'
+      coverArt: 'https://placehold.co/800x800.png'
     }
   });
 
   const audioFile = watch('audioFile');
   const title = watch('title');
+  const artist = watch('artist');
   const lyrics = watch('lyrics');
+  const coverArt = watch('coverArt');
 
   const handleGenerateLyrics = async () => {
     if (!audioFile?.[0] || !title) {
@@ -84,7 +89,7 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
       return;
     }
 
-    setIsGenerating(true);
+    setIsGeneratingLyrics(true);
     try {
       const audioDataUri = await fileToDataUri(audioFile[0]);
       const result = await generateStarterLyrics({ title, audioDataUri });
@@ -101,7 +106,37 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
         variant: 'destructive',
       });
     } finally {
-      setIsGenerating(false);
+      setIsGeneratingLyrics(false);
+    }
+  };
+  
+  const handleGenerateBanner = async () => {
+    if (!title || !artist) {
+      toast({
+        title: 'Missing Information',
+        description: 'Please provide a title and an artist to generate a banner.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsGeneratingBanner(true);
+    try {
+      const result = await generateBanner({ title, artist });
+      setValue('coverArt', result.bannerDataUri);
+      toast({
+        title: 'Banner Generated!',
+        description: 'A new cover art has been created for your song.',
+      });
+    } catch (error) {
+      console.error('Error generating banner:', error);
+      toast({
+        title: 'Generation Failed',
+        description: 'Could not generate banner. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGeneratingBanner(false);
     }
   };
 
@@ -157,6 +192,8 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
         setIsSaving(false);
     }
   };
+  
+  const isAiBusy = isGeneratingLyrics || isSyncing || isGeneratingBanner || isSaving;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -185,24 +222,39 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
               <Input id="audioFile" type="file" accept={ACCEPTED_AUDIO_TYPES.join(',')} {...register('audioFile')} />
               {errors.audioFile && <p className="text-sm text-destructive">{errors.audioFile.message as string}</p>}
             </div>
-            <div>
-              <Label htmlFor="coverArt">Cover Art URL (Optional)</Label>
-              <Input id="coverArt" placeholder="https://..." {...register('coverArt')} />
+            <div className='space-y-2'>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="coverArt">Cover Art</Label>
+                <Button type="button" variant="outline" size="sm" onClick={handleGenerateBanner} disabled={isAiBusy}>
+                    {isGeneratingBanner ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                    <ImageIcon className="mr-2 h-4 w-4 text-primary" />
+                    )}
+                    Generate
+                </Button>
+              </div>
+              <Input id="coverArt" placeholder="https://... or generate one" {...register('coverArt')} />
               {errors.coverArt && <p className="text-sm text-destructive">{errors.coverArt.message}</p>}
+              {coverArt && (
+                <div className="mt-2 relative aspect-square w-full max-w-sm mx-auto rounded-md overflow-hidden">
+                    <Image src={coverArt} alt="Cover art preview" layout="fill" objectFit="cover" />
+                </div>
+              )}
             </div>
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="lyrics">Lyrics</Label>
                 <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateLyrics} disabled={isGenerating || isSyncing}>
-                      {isGenerating ? (
+                    <Button type="button" variant="outline" size="sm" onClick={handleGenerateLyrics} disabled={isAiBusy}>
+                      {isGeneratingLyrics ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       ) : (
                         <Sparkles className="mr-2 h-4 w-4 text-primary" />
                       )}
                       Generate
                     </Button>
-                    <Button type="button" variant="outline" size="sm" onClick={handleSyncLyrics} disabled={isSyncing || isGenerating}>
+                    <Button type="button" variant="outline" size="sm" onClick={handleSyncLyrics} disabled={isAiBusy}>
                       {isSyncing ? (
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                       ) : (
@@ -221,8 +273,8 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
           </form>
         </ScrollArea>
         <SheetFooter className="p-6 bg-background/95 border-t">
-          <Button type="submit" form="add-song-form" className="w-full bg-primary hover:bg-primary/90" disabled={isSaving || isGenerating || isSyncing}>
-            {(isSaving || isGenerating || isSyncing) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          <Button type="submit" form="add-song-form" className="w-full bg-primary hover:bg-primary/90" disabled={isAiBusy}>
+            {isAiBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save Song
           </Button>
         </SheetFooter>
