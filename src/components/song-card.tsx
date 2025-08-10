@@ -2,10 +2,10 @@
 
 import Image from 'next/image';
 import type { Song } from '@/lib/types';
-import { Pause, Play } from 'lucide-react';
 import { useMusicPlayer } from '@/context/music-player-provider';
 import { ScrollArea } from './ui/scroll-area';
 import { useEffect, useRef } from 'react';
+import { cn } from '@/lib/utils';
 
 interface SongCardProps {
   song: Song;
@@ -17,16 +17,16 @@ export function SongCard({ song }: SongCardProps) {
   const lyricLineRef = useRef<HTMLDivElement>(null);
 
   const lyricsToShow = isCurrentSong ? timedLyrics : [];
+  const showLyrics = isCurrentSong && lyricsToShow.length > 0;
 
   useEffect(() => {
-    if (isCurrentSong && lyricLineRef.current) {
+    if (showLyrics && lyricLineRef.current) {
       lyricLineRef.current.scrollIntoView({
         behavior: 'smooth',
         block: 'center',
       });
     }
-  }, [currentLyricIndex, isCurrentSong]);
-
+  }, [currentLyricIndex, showLyrics]);
 
   return (
     <div className="relative h-full w-full" onClick={togglePlay}>
@@ -38,21 +38,15 @@ export function SongCard({ song }: SongCardProps) {
         data-ai-hint="album cover"
         priority
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent" />
+      <div className={cn(
+        "absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent transition-opacity duration-500",
+        showLyrics && "opacity-0"
+      )} />
       
-      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-        {isCurrentSong && (
-          <div className="bg-black/30 rounded-full p-4">
-            {isPlaying ? (
-              <Pause className="h-24 w-24 text-white/80" />
-            ) : (
-              <Play className="h-24 w-24 text-white/80 fill-white/80" />
-            )}
-          </div>
-        )}
-      </div>
-    
-      <div className="absolute bottom-40 left-4 right-4 text-white md:left-8 pointer-events-none">
+      <div className={cn(
+        "absolute bottom-40 left-4 right-4 text-white md:left-8 pointer-events-none transition-opacity duration-500",
+        showLyrics && "opacity-0"
+      )}>
         <h2 className="text-3xl font-bold md:text-5xl font-headline">
           {song.title}
         </h2>
@@ -61,27 +55,27 @@ export function SongCard({ song }: SongCardProps) {
         </p>
       </div>
 
-      {isCurrentSong && lyricsToShow.length > 0 && (
+      {showLyrics && (
          <div 
-          className="absolute bottom-28 right-0 left-0 md:left-auto md:right-8 w-full md:w-1/2 lg:w-1/3 h-24 text-white" 
+          className="absolute inset-0 bg-black/70 backdrop-blur-sm"
           onClick={e => e.stopPropagation()}
           onWheel={e => e.stopPropagation()}
           onTouchMove={e => e.stopPropagation()}
         >
             <ScrollArea className="h-full w-full">
-              <div className="p-4 flex flex-col items-center justify-center">
+              <div className="container mx-auto flex flex-col justify-center min-h-full py-24">
                 {lyricsToShow.map((lyric, index) => (
-                  <div
+                  <p
                     key={index}
                     ref={index === currentLyricIndex ? lyricLineRef : null}
-                    className={`text-center text-xl font-medium transition-all duration-300 py-2 ${
+                    className={`text-center text-3xl font-bold transition-all duration-300 py-4 ${
                       index === currentLyricIndex
-                        ? 'text-primary scale-110'
+                        ? 'text-primary scale-105'
                         : 'text-white/60'
                     }`}
                   >
                     {lyric.text}
-                  </div>
+                  </p>
                 ))}
               </div>
             </ScrollArea>
