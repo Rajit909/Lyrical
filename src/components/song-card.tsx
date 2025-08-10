@@ -1,8 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import type { Song, TimedLyric } from '@/lib/types';
-import { Button } from './ui/button';
+import type { Song } from '@/lib/types';
 import { Pause, Play } from 'lucide-react';
 import { useMusicPlayer } from '@/context/music-player-provider';
 import { ScrollArea } from './ui/scroll-area';
@@ -41,15 +40,19 @@ export function SongCard({ song }: SongCardProps) {
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent" />
       
-      <div className="absolute inset-0 flex items-center justify-center">
-        {isCurrentSong && (isPlaying ? (
-          <Pause className="h-24 w-24 text-white/50" />
-        ) : (
-          <Play className="h-24 w-24 text-white/50 fill-white/50" />
-        ))}
+      <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+        {isCurrentSong && (
+          <div className="bg-black/30 rounded-full p-4">
+            {isPlaying ? (
+              <Pause className="h-24 w-24 text-white/80" />
+            ) : (
+              <Play className="h-24 w-24 text-white/80 fill-white/80" />
+            )}
+          </div>
+        )}
       </div>
     
-      <div className="absolute bottom-40 left-4 right-4 text-white md:left-8">
+      <div className="absolute bottom-40 left-4 right-4 text-white md:left-8 pointer-events-none">
         <h2 className="text-3xl font-bold md:text-5xl font-headline">
           {song.title}
         </h2>

@@ -3,13 +3,11 @@
 import { useMusicPlayer } from '@/context/music-player-provider';
 import { Button } from '@/components/ui/button';
 import { Slider } from '@/components/ui/slider';
-import { Play, Pause, SkipBack, SkipForward } from 'lucide-react';
+import { SkipBack, SkipForward } from 'lucide-react';
 import { formatTime } from '@/lib/formatters';
 
 export function PlayerControls() {
   const {
-    isPlaying,
-    togglePlay,
     progress,
     duration,
     seek,
@@ -51,14 +49,7 @@ export function PlayerControls() {
             <SkipBack />
             <span className="sr-only">Previous Song</span>
           </Button>
-          <Button
-            size="icon"
-            onClick={togglePlay}
-            className="h-16 w-16 rounded-full bg-primary text-primary-foreground hover:bg-primary/90"
-          >
-            {isPlaying ? <Pause className="h-8 w-8" /> : <Play className="h-8 w-8 fill-current" />}
-            <span className="sr-only">{isPlaying ? 'Pause' : 'Play'}</span>
-          </Button>
+          <div className="w-16 h-16"></div>
           <Button variant="ghost" size="icon" onClick={nextSong} disabled={!canGoNext} className="text-muted-foreground hover:text-white disabled:opacity-50 disabled:text-muted-foreground/50">
             <SkipForward />
             <span className="sr-only">Next Song</span>
