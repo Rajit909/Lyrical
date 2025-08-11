@@ -10,21 +10,10 @@ export async function GET() {
     const client = await clientPromise;
     const db = client.db('test');
     
-    const songs = await db.collection<SongWithId>('songs').aggregate([
-      {
-        $addFields: {
-          audioFileIdStr: { $toString: "$audioFileId" }
-        }
-      },
-      {
-        $sort: {
-            _id: -1
-        }
-      }
-    ]).toArray();
+    const songs = await db.collection<SongWithId>('songs').find().sort({ _id: -1 }).toArray();
 
     const songsWithAudioSrc = songs.map(song => {
-      const { _id, audioFileId, audioFileIdStr, ...rest } = song as any;
+      const { _id, audioFileId, ...rest } = song as any;
       return {
         ...rest,
         id: _id.toString(),

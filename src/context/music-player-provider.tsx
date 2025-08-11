@@ -103,9 +103,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/songs');
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        console.error('Failed to fetch songs response:', errorData);
-        throw new Error(`Failed to fetch songs: ${response.statusText}`);
+        throw new Error('Failed to fetch songs');
       }
       const data: Song[] = await response.json();
       setSongs(data);
@@ -118,7 +116,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       console.error(error);
       toast({
         title: 'Error Loading Songs',
-        description: 'Could not load songs from the library. Please check the console for more details.',
+        description: 'Could not load songs from the library.',
         variant: 'destructive',
       })
     }
@@ -424,8 +422,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const playPromise = audio.play();
         if (playPromise !== undefined) {
           playPromise.catch(e => {
-            console.error("Autoplay failed", e);
-            // If autoplay fails, we should reflect the correct state
+            // Autoplay is often blocked by browsers, this is expected.
+            // We'll set isPlaying to false to reflect the actual state.
             setIsPlaying(false);
           });
         }
