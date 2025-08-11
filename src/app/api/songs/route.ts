@@ -12,17 +12,8 @@ export async function GET() {
     
     const songs = await db.collection<SongWithId>('songs').aggregate([
       {
-        $lookup: {
-          from: 'audio.files',
-          localField: 'audioFileId',
-          foreignField: '_id',
-          as: 'audioFile'
-        }
-      },
-      {
-        $unwind: {
-          path: '$audioFile',
-          preserveNullAndEmptyArrays: true
+        $addFields: {
+          audioFileIdStr: { $toString: "$audioFileId" }
         }
       },
       {
@@ -33,11 +24,11 @@ export async function GET() {
     ]).toArray();
 
     const songsWithAudioSrc = songs.map(song => {
-      const { _id, audioFileId, ...rest } = song as any;
+      const { _id, audioFileId, audioFileIdStr, ...rest } = song as any;
       return {
         ...rest,
         id: _id.toString(),
-        audioSrc: `/api/songs/audio/${audioFileId}`,
+        audioSrc: `/api/songs/audio/${audioFileId.toString()}`,
       };
     });
 
@@ -85,16 +76,16 @@ export async function POST(request: Request) {
             });
         });
 
-        const newSong: Omit<SongWithId, '_id'> = {
+        const newSong: Omit<SongWithId, '_id' | 'audioFileId'> & { audioFileId: ObjectId } = {
             title,
             artist,
             lyrics,
             timedLyrics,
             coverArt,
-            audioFileId: audioFileId.toString(),
+            audioFileId: new ObjectId(audioFileId),
         };
 
-        const result = await db.collection('songs').insertOne({ ...newSong, audioFileId: new ObjectId(audioFileId) } as any);
+        const result = await db.collection('songs').insertOne(newSong as any);
 
         const finalSong = {
             id: result.insertedId.toString(),
