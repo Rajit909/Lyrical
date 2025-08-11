@@ -44,6 +44,14 @@ interface MusicPlayerContextType {
   currentLyricIndex: number;
   isSeeking: boolean;
   setIsSeeking: (isSeeking: boolean) => void;
+  isPracticeMode: boolean;
+  togglePracticeMode: () => void;
+  isRecording: boolean;
+  toggleRecording: () => void;
+  recordedAudioUrl: string | null;
+  playRecording: () => void;
+  isPlayingRecording: boolean;
+  isPlaingOriginal: boolean;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
@@ -60,6 +68,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [currentLyricIndex, setCurrentLyricIndex] = useState(-1);
   const [isSeeking, setIsSeeking] = useState(false);
   const { toast } = useToast();
+
+  const [isPracticeMode, setIsPracticeMode] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
+  const [mediaRecorder, setMediaRecorder] = useState<MediaRecorder | null>(null);
+  const recordedChunks = useRef<Blob[]>([]);
+  const [isPlayingRecording, setIsPlayingRecording] = useState(false);
+  const recordingAudioRef = useRef<HTMLAudioElement>(null);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const isPlayingRef = useRef(isPlaying);
@@ -173,6 +189,83 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     setSongs(prev => [newSong, ...prev]);
   }, []);
 
+  const startRecording = useCallback(async () => {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        setMediaRecorder(recorder);
+        recordedChunks.current = [];
+        
+        recorder.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+                recordedChunks.current.push(event.data);
+            }
+        };
+
+        recorder.onstop = () => {
+            const blob = new Blob(recordedChunks.current, { type: 'audio/webm' });
+            const url = URL.createObjectURL(blob);
+            setRecordedAudioUrl(url);
+            stream.getTracks().forEach(track => track.stop()); // Stop microphone access
+        };
+
+        recorder.start();
+        setIsRecording(true);
+        if (currentSong) {
+            play();
+        }
+    } catch (err) {
+        console.error("Failed to start recording:", err);
+        toast({
+            title: "Recording Error",
+            description: "Could not access microphone. Please check permissions.",
+            variant: "destructive",
+        });
+        setIsPracticeMode(false);
+    }
+  }, [currentSong, play, toast]);
+
+  const stopRecording = useCallback(() => {
+      if (mediaRecorder && isRecording) {
+          mediaRecorder.stop();
+          setIsRecording(false);
+          pause();
+      }
+  }, [mediaRecorder, isRecording, pause]);
+
+  const toggleRecording = useCallback(() => {
+      if (isRecording) {
+          stopRecording();
+      } else {
+          startRecording();
+      }
+  }, [isRecording, startRecording, stopRecording]);
+
+  const togglePracticeMode = () => {
+    if (isPracticeMode && isRecording) {
+      stopRecording();
+    }
+    if(isPracticeMode) {
+      setRecordedAudioUrl(null);
+    }
+    setIsPracticeMode(prev => !prev);
+  };
+  
+  const playRecording = () => {
+    if (recordedAudioUrl && recordingAudioRef.current) {
+        if(isPlayingRecording) {
+            recordingAudioRef.current.pause();
+            setIsPlayingRecording(false);
+        } else {
+            pause();
+            recordingAudioRef.current.src = recordedAudioUrl;
+            recordingAudioRef.current.play();
+            setIsPlayingRecording(true);
+        }
+    }
+  };
+
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -205,13 +298,27 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener('timeupdate', handleTimeUpdate);
     audio.addEventListener('durationchange', handleDurationChange);
     audio.addEventListener('ended', handleSongEnd);
+    audio.addEventListener('play', () => { if(isPlayingRecording) setIsPlayingRecording(false); });
 
     return () => {
       audio.removeEventListener('timeupdate', handleTimeUpdate);
       audio.removeEventListener('durationchange', handleDurationChange);
       audio.removeEventListener('ended', handleSongEnd);
     };
-  }, [carouselApi, currentSongIndex, filteredSongs.length, timedLyrics, currentLyricIndex]);
+  }, [carouselApi, currentSongIndex, filteredSongs.length, timedLyrics, currentLyricIndex, isPlayingRecording]);
+  
+  useEffect(() => {
+    const recordingAudio = recordingAudioRef.current;
+    if (!recordingAudio) return;
+
+    const handleRecordingEnd = () => {
+      setIsPlayingRecording(false);
+    };
+    recordingAudio.addEventListener('ended', handleRecordingEnd);
+    return () => {
+      recordingAudio.removeEventListener('ended', handleRecordingEnd);
+    };
+  }, []);
 
   useEffect(() => {
     if (currentSong && audioRef.current) {
@@ -269,12 +376,21 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     currentLyricIndex,
     isSeeking,
     setIsSeeking,
+    isPracticeMode,
+    togglePracticeMode,
+    isRecording,
+    toggleRecording,
+    recordedAudioUrl,
+    playRecording,
+    isPlayingRecording,
+    isPlaingOriginal: isPlaying && !isRecording,
   };
 
   return (
     <MusicPlayerContext.Provider value={value}>
       {children}
       <audio ref={audioRef} />
+      <audio ref={recordingAudioRef} />
     </MusicPlayerContext.Provider>
   );
 }
