@@ -81,6 +81,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
 
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const audioSourcesRef = useRef<MediaElementAudioSourceNode[]>([]);
+  const micStreamRef = useRef<MediaStream | null>(null);
+
 
   const currentSong = currentSongIndex !== null ? filteredSongs[currentSongIndex] : undefined;
   
@@ -191,8 +195,38 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const startRecording = useCallback(async () => {
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const recorder = new MediaRecorder(stream);
+        // 1. Get Microphone Stream
+        const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micStreamRef.current = micStream;
+
+        // 2. Setup Web Audio API
+        const context = new (window.AudioContext || (window as any).webkitAudioContext)();
+        audioContextRef.current = context;
+
+        // 3. Create audio sources
+        const micSource = context.createMediaStreamSource(micStream);
+        
+        // Ensure the audio element is ready and create a source from it
+        if (!audioRef.current) throw new Error("Audio element not available");
+        // We need to connect the source on play, so we store it
+        if(audioSourcesRef.current.length === 0) {
+          const trackSource = context.createMediaElementSource(audioRef.current);
+          audioSourcesRef.current.push(trackSource);
+        }
+        const songSource = audioSourcesRef.current[0];
+
+        // 4. Create a destination for the mixed stream
+        const mixedStreamDestination = context.createMediaStreamDestination();
+
+        // 5. Connect sources to the destination
+        micSource.connect(mixedStreamDestination);
+        songSource.connect(mixedStreamDestination);
+
+        // 6. Connect the song to the main output so we can hear it
+        songSource.connect(context.destination);
+
+        // 7. Start the recorder with the mixed stream
+        const recorder = new MediaRecorder(mixedStreamDestination.stream);
         setMediaRecorder(recorder);
         recordedChunks.current = [];
         
@@ -206,7 +240,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             const blob = new Blob(recordedChunks.current, { type: 'audio/webm' });
             const url = URL.createObjectURL(blob);
             setRecordedAudioUrl(url);
-            stream.getTracks().forEach(track => track.stop()); // Stop microphone access
+            
+            // Cleanup
+            micStream.getTracks().forEach(track => track.stop());
+            if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+              audioContextRef.current.close();
+            }
         };
 
         recorder.start();
@@ -218,7 +257,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         console.error("Failed to start recording:", err);
         toast({
             title: "Recording Error",
-            description: "Could not access microphone. Please check permissions.",
+            description: "Could not access microphone or mix audio.",
             variant: "destructive",
         });
         setIsPracticeMode(false);
@@ -230,6 +269,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           mediaRecorder.stop();
           setIsRecording(false);
           pause();
+          micStreamRef.current?.getTracks().forEach(track => track.stop());
+          if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+            audioContextRef.current.close();
+          }
       }
   }, [mediaRecorder, isRecording, pause]);
 
@@ -242,10 +285,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   }, [isRecording, startRecording, stopRecording]);
 
   const togglePracticeMode = () => {
-    if (isPracticeMode && isRecording) {
-      stopRecording();
-    }
-    if(isPracticeMode) {
+    if (isPracticeMode) {
+      if(isRecording) stopRecording();
       setRecordedAudioUrl(null);
     }
     setIsPracticeMode(prev => !prev);
@@ -269,6 +310,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    // Required for MediaElementAudioSourceNode
+    audio.crossOrigin = "anonymous";
 
     const handleTimeUpdate = () => {
       const currentTime = audio.currentTime;
@@ -376,7 +419,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     currentLyricIndex,
     isSeeking,
     setIsSeeking,
-    isPracticeMode,
+isPracticeMode,
     togglePracticeMode,
     isRecording,
     toggleRecording,
