@@ -8,7 +8,7 @@ import { Readable } from 'stream';
 export async function GET() {
   try {
     const client = await clientPromise;
-    const db = client.db();
+    const db = client.db('test');
     const songs = await db.collection<SongWithId>('songs').find({}).toArray();
 
     const songsWithAudioSrc = songs.map(song => {
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
         if (!client) {
             throw new Error('Database connection failed');
         }
-        const db = client.db();
+        const db = client.db('test');
         const bucket = new GridFSBucket(db, { bucketName: 'audio' });
 
         const formData = await request.formData();

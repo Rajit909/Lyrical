@@ -8,7 +8,7 @@ export async function GET(
 ) {
     try {
         const client = await clientPromise;
-        const db = client.db();
+        const db = client.db('test');
         const bucket = new GridFSBucket(db, { bucketName: 'audio' });
         
         const fileId = new ObjectId(params.id);

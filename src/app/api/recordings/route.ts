@@ -9,7 +9,7 @@ export async function POST(request: Request) {
         if (!client) {
             throw new Error('Database connection failed');
         }
-        const db = client.db();
+        const db = client.db('test');
         const bucket = new GridFSBucket(db, { bucketName: 'recordings' });
 
         const formData = await request.formData();
