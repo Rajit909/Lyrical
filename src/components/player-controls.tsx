@@ -4,7 +4,7 @@ import { useMusicPlayer } from '@/context/music-player-provider';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/lib/formatters';
-import { Mic, StopCircle, Music, Ear } from 'lucide-react';
+import { Mic, StopCircle, Music, Ear, Save, Loader2 } from 'lucide-react';
 
 export function PlayerControls() {
   const {
@@ -21,6 +21,8 @@ export function PlayerControls() {
     isPlayingRecording,
     isPlaingOriginal,
     play,
+    saveRecording,
+    isSavingRecording,
   } = useMusicPlayer();
 
   const handleSliderChange = (value: number[]) => {
@@ -52,14 +54,17 @@ export function PlayerControls() {
             </Button>
             {isPracticeMode && (
                 <>
-                <Button variant="ghost" size="icon" className="rounded-full h-16 w-16" onClick={toggleRecording} disabled={!isPracticeMode}>
+                <Button variant="ghost" size="icon" className="rounded-full h-16 w-16" onClick={toggleRecording} disabled={!isPracticeMode || isSavingRecording}>
                     {isRecording ? <StopCircle className="text-destructive h-8 w-8" /> : <Mic className="h-8 w-8" />}
                 </Button>
-                <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={playRecording} disabled={!recordedAudioUrl || isRecording}>
+                <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={playRecording} disabled={!recordedAudioUrl || isRecording || isSavingRecording}>
                     <Ear className={isPlayingRecording ? 'text-primary' : ''}/>
                 </Button>
-                 <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={() => play()} disabled={isRecording}>
+                 <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={() => play()} disabled={isRecording || isSavingRecording}>
                     <Music className={isPlaingOriginal ? 'text-primary' : ''} />
+                </Button>
+                 <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={saveRecording} disabled={!recordedAudioUrl || isRecording || isSavingRecording}>
+                    {isSavingRecording ? <Loader2 className="animate-spin" /> : <Save />}
                 </Button>
                 </>
             )}
