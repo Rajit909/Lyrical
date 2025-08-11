@@ -103,7 +103,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/songs');
       if (!response.ok) {
-        throw new Error('Failed to fetch songs');
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to fetch songs response:', errorData);
+        throw new Error(`Failed to fetch songs: ${response.statusText}`);
       }
       const data: Song[] = await response.json();
       setSongs(data);
@@ -115,8 +117,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error(error);
       toast({
-        title: 'Error',
-        description: 'Could not load songs from the library.',
+        title: 'Error Loading Songs',
+        description: 'Could not load songs from the library. Please check the console for more details.',
         variant: 'destructive',
       })
     }
@@ -133,11 +135,16 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       song.artist.toLowerCase().includes(lowercasedFilter)
     );
     setFilteredSongs(newFilteredSongs);
-    setCurrentSongIndex(newFilteredSongs.length > 0 ? 0 : null);
-    if(carouselApi) {
-        carouselApi.scrollTo(0);
+    
+    const newIndex = newFilteredSongs.length > 0 ? 0 : null;
+    if (newIndex !== currentSongIndex) {
+      setCurrentSongIndex(newIndex);
     }
-  }, [searchTerm, songs, carouselApi]);
+
+    if(carouselApi) {
+        carouselApi.scrollTo(0, true);
+    }
+  }, [searchTerm, songs, carouselApi, currentSongIndex]);
 
 
   const play = useCallback((index?: number) => {
@@ -413,16 +420,21 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       audio.src = currentSong.audioSrc;
       setCurrentLyricIndex(-1);
       
-      if (isPlayingRef.current) {
-        // Load and then play to avoid race conditions
+      const playAudio = () => {
         const playPromise = audio.play();
         if (playPromise !== undefined) {
           playPromise.catch(e => {
-            console.error("Autoplay failed", e)
+            console.error("Autoplay failed", e);
             // If autoplay fails, we should reflect the correct state
             setIsPlaying(false);
           });
         }
+      }
+
+      if (isPlayingRef.current) {
+        // Load and then play to avoid race conditions
+        audio.load();
+        audio.addEventListener('canplaythrough', playAudio, { once: true });
       }
     } else {
       audio.src = '';
@@ -501,5 +513,3 @@ export function useMusicPlayer() {
   }
   return context;
 }
-
-    

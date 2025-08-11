@@ -22,5 +22,5 @@ export type SongWithId = {
     coverArt: string;
     lyrics: string;
     timedLyrics?: string;
-    audioFileId: string;
+    audioFileId: ObjectId;
 }

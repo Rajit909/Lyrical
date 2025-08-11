@@ -9,21 +9,42 @@ export async function GET() {
   try {
     const client = await clientPromise;
     const db = client.db('test');
-    const songs = await db.collection<SongWithId>('songs').find({}).toArray();
+    
+    const songs = await db.collection<SongWithId>('songs').aggregate([
+      {
+        $lookup: {
+          from: 'audio.files',
+          localField: 'audioFileId',
+          foreignField: '_id',
+          as: 'audioFile'
+        }
+      },
+      {
+        $unwind: {
+          path: '$audioFile',
+          preserveNullAndEmptyArrays: true
+        }
+      },
+      {
+        $sort: {
+            _id: -1
+        }
+      }
+    ]).toArray();
 
     const songsWithAudioSrc = songs.map(song => {
-      const { _id, ...rest } = song;
+      const { _id, audioFileId, ...rest } = song as any;
       return {
         ...rest,
         id: _id.toString(),
-        audioSrc: `/api/songs/audio/${song.audioFileId}`,
+        audioSrc: `/api/songs/audio/${audioFileId}`,
       };
     });
 
     return NextResponse.json(songsWithAudioSrc);
-  } catch (e) {
-    console.error(e);
-    return NextResponse.json({ error: 'Unable to fetch songs' }, { status: 500 });
+  } catch (e: any) {
+    console.error("Failed to fetch songs:", e);
+    return NextResponse.json({ error: 'Unable to fetch songs', details: e.message }, { status: 500 });
   }
 }
 
@@ -73,7 +94,7 @@ export async function POST(request: Request) {
             audioFileId: audioFileId.toString(),
         };
 
-        const result = await db.collection('songs').insertOne(newSong);
+        const result = await db.collection('songs').insertOne({ ...newSong, audioFileId: new ObjectId(audioFileId) } as any);
 
         const finalSong = {
             id: result.insertedId.toString(),
