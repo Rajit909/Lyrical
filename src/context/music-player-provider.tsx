@@ -406,14 +406,26 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (currentSong && audioRef.current) {
-        audioRef.current.src = currentSong.audioSrc;
-        setCurrentLyricIndex(-1);
-        if(isPlayingRef.current) {
-            audioRef.current.play().catch(e => console.error("Autoplay failed", e));
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (currentSong) {
+      audio.src = currentSong.audioSrc;
+      setCurrentLyricIndex(-1);
+      
+      if (isPlayingRef.current) {
+        // Load and then play to avoid race conditions
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(e => {
+            console.error("Autoplay failed", e)
+            // If autoplay fails, we should reflect the correct state
+            setIsPlaying(false);
+          });
         }
-    } else if (!currentSong && audioRef.current) {
-      audioRef.current.src = '';
+      }
+    } else {
+      audio.src = '';
       setIsPlaying(false);
       setProgress(0);
       setDuration(0);
@@ -489,3 +501,5 @@ export function useMusicPlayer() {
   }
   return context;
 }
+
+    
