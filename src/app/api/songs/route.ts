@@ -11,12 +11,14 @@ export async function GET() {
     const db = client.db();
     const songs = await db.collection<SongWithId>('songs').find({}).toArray();
 
-    const songsWithAudioSrc = songs.map(song => ({
-      ...song,
-      id: song._id.toString(),
-      audioSrc: `/api/songs/audio/${song.audioFileId}`,
-      _id: undefined, // remove _id
-    }));
+    const songsWithAudioSrc = songs.map(song => {
+      const { _id, ...rest } = song;
+      return {
+        ...rest,
+        id: _id.toString(),
+        audioSrc: `/api/songs/audio/${song.audioFileId}`,
+      };
+    });
 
     return NextResponse.json(songsWithAudioSrc);
   } catch (e) {
