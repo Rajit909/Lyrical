@@ -52,8 +52,6 @@ interface MusicPlayerContextType {
   playRecording: () => void;
   isPlayingRecording: boolean;
   isPlaingOriginal: boolean;
-  saveRecording: () => void;
-  isSavingRecording: boolean;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
@@ -78,7 +76,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const recordedChunks = useRef<Blob[]>([]);
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const recordingAudioRef = useRef<HTMLAudioElement>(null);
-  const [isSavingRecording, setIsSavingRecording] = useState(false);
 
 
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -315,45 +312,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const saveRecording = useCallback(async () => {
-    if (!recordedAudioUrl || !currentSong) return;
-
-    setIsSavingRecording(true);
-    try {
-        const audioBlob = await fetch(recordedAudioUrl).then(r => r.blob());
-        const audioFile = new File([audioBlob], `recording-${currentSong.id}-${Date.now()}.webm`, { type: 'audio/webm' });
-
-        const formData = new FormData();
-        formData.append('audioFile', audioFile);
-        formData.append('songId', currentSong.id);
-
-        const response = await fetch('/api/recordings', {
-            method: 'POST',
-            body: formData,
-        });
-
-        if (!response.ok) {
-            throw new Error('Failed to save recording');
-        }
-
-        toast({
-            title: 'Recording Saved!',
-            description: 'Your practice session has been saved.',
-        });
-        setRecordedAudioUrl(null); // Clear the recording after saving
-    } catch (error) {
-        console.error("Failed to save recording:", error);
-        toast({
-            title: 'Error',
-            description: 'Failed to save the recording. Please try again.',
-            variant: 'destructive',
-        });
-    } finally {
-        setIsSavingRecording(false);
-    }
-  }, [recordedAudioUrl, currentSong, toast]);
-
-
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -491,8 +449,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     playRecording,
     isPlayingRecording,
     isPlaingOriginal: isPlaying && !isRecording,
-    saveRecording,
-    isSavingRecording,
   };
 
   return (
