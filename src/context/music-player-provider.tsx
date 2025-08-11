@@ -131,15 +131,17 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     );
     setFilteredSongs(newFilteredSongs);
     
-    const newIndex = newFilteredSongs.length > 0 ? 0 : null;
-    if (newIndex !== currentSongIndex) {
-      setCurrentSongIndex(newIndex);
+    // Only reset the index if the current song is no longer in the filtered list
+    const currentSongInFiltered = currentSong ? newFilteredSongs.find(s => s.id === currentSong.id) : false;
+    if (!currentSongInFiltered) {
+        const newIndex = newFilteredSongs.length > 0 ? 0 : null;
+        setCurrentSongIndex(newIndex);
+        if (carouselApi && newIndex === 0) {
+            carouselApi.scrollTo(0, true);
+        }
     }
 
-    if(carouselApi) {
-        carouselApi.scrollTo(0, true);
-    }
-  }, [searchTerm, songs, carouselApi, currentSongIndex]);
+  }, [searchTerm, songs, carouselApi, currentSong]);
 
 
   const play = useCallback((index?: number) => {
@@ -334,12 +336,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
     const handleDurationChange = () => setDuration(audio.duration);
     const handleSongEnd = () => {
-      if (currentSongIndex !== null && currentSongIndex < filteredSongs.length - 1) {
-        if (carouselApi) {
-          carouselApi.scrollNext();
-        }
-      } else {
-        setIsPlaying(false);
+      if (carouselApi) {
+          if (carouselApi.canScrollNext()) {
+            carouselApi.scrollNext();
+          } else {
+            setIsPlaying(false);
+          }
       }
     };
     
@@ -353,7 +355,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('durationchange', handleDurationChange);
       audio.removeEventListener('ended', handleSongEnd);
     };
-  }, [carouselApi, currentSongIndex, filteredSongs.length, timedLyrics, currentLyricIndex, isPlayingRecording]);
+  }, [carouselApi, timedLyrics, currentLyricIndex, isPlayingRecording]);
   
   useEffect(() => {
     const recordingAudio = recordingAudioRef.current;
