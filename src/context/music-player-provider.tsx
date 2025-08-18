@@ -155,19 +155,25 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const songToPlay = filteredSongs[index];
         const audio = audioRef.current;
 
-        if (audio.src !== songToPlay.audioSrc) {
-          audio.src = songToPlay.audioSrc;
-          audio.load();
-        }
+        const startPlayback = () => {
+            const playPromise = audio.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    setIsPlaying(true);
+                }).catch(e => {
+                    console.error("Playback failed", e);
+                    setIsPlaying(false);
+                });
+            }
+        };
 
-        const playPromise = audio.play();
-        if (playPromise !== undefined) {
-            playPromise.then(() => {
-                setIsPlaying(true);
-            }).catch(e => {
-                console.error("Playback failed", e);
-                setIsPlaying(false);
-            });
+        if (audio.src !== songToPlay.audioSrc) {
+            audio.src = songToPlay.audioSrc;
+            audio.load();
+            // Wait for the audio to be ready to play before starting playback.
+            audio.addEventListener('canplay', startPlayback, { once: true });
+        } else {
+            startPlayback();
         }
     }
   }, [filteredSongs]);
@@ -180,7 +186,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         }
         playSongAtIndex(targetIndex);
     }
-  }, [currentSongIndex, filteredSongs.length, playSongAtIndex]);
+  }, [currentSongIndex, filteredSongs.length, playSongAtIndex, currentSongIndex]);
 
 
   const pause = useCallback(() => {
@@ -240,10 +246,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         
         if (!audioRef.current) throw new Error("Audio element not available");
         
-        audioRef.current.load(); // Reload to ensure it's ready for a new context
+        // Resetting the audio element to avoid issues with closed contexts
+        audioRef.current.src = currentSong?.audioSrc || '';
+        audioRef.current.load();
         
         const onCanPlay = () => {
-          if (!audioRef.current || !audioContextRef.current) return;
+          if (!audioRef.current || !audioContextRef.current || audioContextRef.current.state === 'closed') return;
           audioRef.current.removeEventListener('canplay', onCanPlay);
 
           try {
@@ -277,9 +285,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
             recorder.start();
             setIsRecording(true);
-            if (currentSong) {
-                play();
-            }
+            play();
           } catch(e) {
              console.error("Error setting up audio graph:", e);
              toast({
@@ -292,7 +298,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         };
 
         audioRef.current.addEventListener('canplay', onCanPlay);
-        if (audioRef.current.readyState >= 3) {
+        if (audioRef.current.readyState >= 3) { // readyState HAVE_ENOUGH_DATA
             onCanPlay();
         }
 
@@ -393,6 +399,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setProgress(currentTime);
 
       let newLyricIndex = -1;
+      // Using a for loop for performance and compatibility
       for (let i = timedLyrics.length - 1; i >= 0; i--) {
         if (currentTime >= timedLyrics[i].time) {
           newLyricIndex = i;
