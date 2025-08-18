@@ -24,3 +24,12 @@ export type SongWithId = {
     timedLyrics?: string;
     audioFileId: ObjectId;
 }
+
+export type Recording = {
+  id: string;
+  songId: string;
+  title: string;
+  artist: string;
+  audioSrc: string;
+  createdAt: string;
+};

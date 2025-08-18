@@ -52,6 +52,8 @@ interface MusicPlayerContextType {
   playRecording: () => void;
   isPlayingRecording: boolean;
   isPlaingOriginal: boolean;
+  saveRecording: () => Promise<void>;
+  isSavingRecording: boolean;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
@@ -76,6 +78,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const recordedChunks = useRef<Blob[]>([]);
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const recordingAudioRef = useRef<HTMLAudioElement>(null);
+  const [isSavingRecording, setIsSavingRecording] = useState(false);
 
 
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -100,7 +103,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/songs');
       if (!response.ok) {
-        throw new Error('Failed to fetch songs');
+        throw new Error(`Failed to fetch songs: ${response.statusText}`);
       }
       const data: Song[] = await response.json();
       setSongs(data);
@@ -131,17 +134,16 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     );
     setFilteredSongs(newFilteredSongs);
     
-    // Reset index and scroll to top if list becomes empty or first item changes
-    if (newFilteredSongs.length > 0 && currentSongIndex === null) {
-      setCurrentSongIndex(0);
-       if (carouselApi) {
-          carouselApi.scrollTo(0, true);
-       }
-    } else if (newFilteredSongs.length === 0) {
+    if (newFilteredSongs.length === 0) {
       setCurrentSongIndex(null);
+    } else if (currentSongIndex === null || !newFilteredSongs.find(s => s.id === currentSong?.id)) {
+      setCurrentSongIndex(0);
+      if (carouselApi) {
+        carouselApi.scrollTo(0, true);
+      }
     }
 
-  }, [searchTerm, songs, carouselApi, currentSongIndex]);
+  }, [searchTerm, songs, carouselApi]);
 
 
   const play = useCallback((index?: number) => {
@@ -203,37 +205,28 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   const startRecording = useCallback(async () => {
     try {
-        // 1. Get Microphone Stream
         const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         micStreamRef.current = micStream;
 
-        // 2. Setup Web Audio API
         const context = new (window.AudioContext || (window as any).webkitAudioContext)();
         audioContextRef.current = context;
 
-        // 3. Create audio sources
         const micSource = context.createMediaStreamSource(micStream);
         
-        // Ensure the audio element is ready and create a source from it
         if (!audioRef.current) throw new Error("Audio element not available");
-        // We need to connect the source on play, so we store it
+        
         if(audioSourcesRef.current.length === 0) {
           const trackSource = context.createMediaElementSource(audioRef.current);
           audioSourcesRef.current.push(trackSource);
         }
         const songSource = audioSourcesRef.current[0];
 
-        // 4. Create a destination for the mixed stream
         const mixedStreamDestination = context.createMediaStreamDestination();
 
-        // 5. Connect sources to the destination
         micSource.connect(mixedStreamDestination);
         songSource.connect(mixedStreamDestination);
-
-        // 6. Connect the song to the main output so we can hear it
         songSource.connect(context.destination);
 
-        // 7. Start the recorder with the mixed stream
         const recorder = new MediaRecorder(mixedStreamDestination.stream);
         setMediaRecorder(recorder);
         recordedChunks.current = [];
@@ -249,7 +242,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             const url = URL.createObjectURL(blob);
             setRecordedAudioUrl(url);
             
-            // Cleanup
             micStream.getTracks().forEach(track => track.stop());
             if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
               audioContextRef.current.close();
@@ -314,10 +306,43 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const saveRecording = async () => {
+    if (!recordedAudioUrl || !currentSong) {
+      toast({ title: 'Error', description: 'No recording or song to save.', variant: 'destructive' });
+      return;
+    }
+    setIsSavingRecording(true);
+    try {
+      const audioBlob = await fetch(recordedAudioUrl).then(r => r.blob());
+      const formData = new FormData();
+      formData.append('audioBlob', audioBlob);
+      formData.append('songId', currentSong.id);
+
+      const response = await fetch('/api/recordings', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to save recording');
+      }
+
+      toast({
+        title: 'Recording Saved!',
+        description: 'Your practice session has been saved.',
+      });
+      setRecordedAudioUrl(null); // Clear recording after saving
+    } catch (error) {
+      console.error('Failed to save recording:', error);
+      toast({ title: 'Save Failed', description: 'Could not save your recording.', variant: 'destructive' });
+    } finally {
+      setIsSavingRecording(false);
+    }
+  };
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    // Required for MediaElementAudioSourceNode
     audio.crossOrigin = "anonymous";
 
     const handleTimeUpdate = () => {
@@ -339,12 +364,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
     const handleDurationChange = () => setDuration(audio.duration);
     const handleSongEnd = () => {
-      if (carouselApi) {
-          if (carouselApi.canScrollNext()) {
-            carouselApi.scrollNext();
-          } else {
-            setIsPlaying(false);
-          }
+      if (carouselApi && carouselApi.canScrollNext()) {
+        carouselApi.scrollNext();
+      } else {
+        setIsPlaying(false);
       }
     };
     
@@ -398,17 +421,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       };
   
       if (wasPlaying) {
-        const canPlayHandler = () => playAudio();
-        audio.addEventListener('canplaythrough', canPlayHandler, { once: true });
-  
-        if(audio.readyState >= 3) {
-            playAudio();
-            audio.removeEventListener('canplaythrough', canPlayHandler);
-        }
-  
-        return () => {
-          audio.removeEventListener('canplaythrough', canPlayHandler);
-        };
+          playAudio();
       }
     } else {
       audio.src = '';
@@ -425,12 +438,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   
     const onSelect = () => {
       const newIndex = carouselApi.selectedScrollSnap();
-      if (currentSongIndex !== newIndex) {
-        if (filteredSongs.length > 0) {
-          setCurrentSongIndex(newIndex);
-          if (!isPlaying) {
-             setIsPlaying(true);
-          }
+      if (currentSongIndex !== newIndex && filteredSongs[newIndex]) {
+        setCurrentSongIndex(newIndex);
+        if (isPlayingRef.current || !audioRef.current?.paused) {
+           setIsPlaying(true);
         }
       }
     };
@@ -442,7 +453,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         carouselApi.off('select', onSelect);
       }
     };
-  }, [carouselApi, currentSongIndex, filteredSongs.length, isPlaying]);
+  }, [carouselApi, currentSongIndex, filteredSongs]);
 
   const value = {
     songs: filteredSongs,
@@ -472,6 +483,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     playRecording,
     isPlayingRecording,
     isPlaingOriginal: isPlaying && !isRecording,
+    saveRecording,
+    isSavingRecording,
   };
 
   return (

@@ -1,6 +1,5 @@
 'use client';
 
-import { useMusicPlayer } from '@/context/music-player-provider';
 import { VerticalCarousel } from '@/components/vertical-carousel';
 import { AddSongSheet } from '@/components/add-song-sheet';
 import { Input } from '@/components/ui/input';
@@ -8,6 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/icons';
 import { Plus, Search } from 'lucide-react';
 import { PlayerControls } from './player-controls';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { RecordingsList } from './recordings-list';
+import { useMusicPlayer } from '@/context/music-player-provider';
 
 export function Player() {
   const { setSearchTerm } = useMusicPlayer();
@@ -37,7 +39,18 @@ export function Player() {
         </AddSongSheet>
       </header>
 
-      <VerticalCarousel />
+      <Tabs defaultValue="player" className="h-full w-full">
+        <TabsList className="absolute top-20 left-1/2 z-20 -translate-x-1/2 bg-black/30 text-white backdrop-blur-sm">
+          <TabsTrigger value="player">Player</TabsTrigger>
+          <TabsTrigger value="recordings">Recordings</TabsTrigger>
+        </TabsList>
+        <TabsContent value="player" className="h-full w-full border-none p-0 outline-none">
+          <VerticalCarousel />
+        </TabsContent>
+        <TabsContent value="recordings" className="h-full w-full border-none p-0 outline-none">
+          <RecordingsList />
+        </TabsContent>
+      </Tabs>
       
       <PlayerControls />
       
