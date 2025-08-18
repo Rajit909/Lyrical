@@ -79,16 +79,6 @@ export function SongCard({ song }: SongCardProps) {
 
   return (
     <div className="relative h-full w-full" onClick={togglePlay}>
-      <Image
-        src={song.coverArt}
-        alt={`${song.title} cover art`}
-        fill
-        className="object-cover"
-        data-ai-hint="album cover"
-        priority
-      />
-      <div className="absolute inset-0 bg-black/60" />
-      
       <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white pointer-events-none">
         <div className={cn(
           "relative aspect-square w-full max-w-sm shrink-0 rounded-lg shadow-2xl transition-all duration-500",
@@ -99,6 +89,7 @@ export function SongCard({ song }: SongCardProps) {
             alt={`${song.title} cover art`}
             fill
             className="object-cover rounded-md"
+            data-ai-hint="album cover"
             priority
           />
         </div>
