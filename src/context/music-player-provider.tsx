@@ -132,16 +132,16 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     setFilteredSongs(newFilteredSongs);
     
     // Reset index and scroll to top if list becomes empty or first item changes
-    if (newFilteredSongs.length === 0) {
-      setCurrentSongIndex(null);
-    } else if (currentSongIndex === null || !newFilteredSongs.find(s => s.id === (filteredSongs[currentSongIndex]?.id))) {
+    if (newFilteredSongs.length > 0 && currentSongIndex === null) {
       setCurrentSongIndex(0);
        if (carouselApi) {
           carouselApi.scrollTo(0, true);
        }
+    } else if (newFilteredSongs.length === 0) {
+      setCurrentSongIndex(null);
     }
 
-  }, [searchTerm, songs, carouselApi, currentSongIndex, filteredSongs]);
+  }, [searchTerm, songs, carouselApi, currentSongIndex]);
 
 
   const play = useCallback((index?: number) => {
@@ -343,7 +343,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           if (carouselApi.canScrollNext()) {
             carouselApi.scrollNext();
           } else {
-            // Optional: loop to the first song or just stop
             setIsPlaying(false);
           }
       }
@@ -381,10 +380,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     const wasPlaying = isPlayingRef.current;
   
     if (currentSong) {
-      // Set the new source. The browser will start loading it.
       if (audio.src !== currentSong.audioSrc) {
         audio.src = currentSong.audioSrc;
-        audio.load(); // This is important
+        audio.load(); 
       }
       
       setCurrentLyricIndex(-1);
@@ -400,11 +398,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       };
   
       if (wasPlaying) {
-        // If the intention is to play, wait until the browser says it's ready.
         const canPlayHandler = () => playAudio();
         audio.addEventListener('canplaythrough', canPlayHandler, { once: true });
   
-        // Fallback in case 'canplaythrough' doesn't fire (e.g., already loaded)
         if(audio.readyState >= 3) {
             playAudio();
             audio.removeEventListener('canplaythrough', canPlayHandler);
@@ -432,7 +428,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       if (currentSongIndex !== newIndex) {
         if (filteredSongs.length > 0) {
           setCurrentSongIndex(newIndex);
-          setIsPlaying(true); // Auto-play the new song
+          if (!isPlaying) {
+             setIsPlaying(true);
+          }
         }
       }
     };
@@ -440,11 +438,11 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     carouselApi.on('select', onSelect);
   
     return () => {
-      if (carouselApi.off) { // Check if 'off' method exists
+      if (carouselApi.off) { 
         carouselApi.off('select', onSelect);
       }
     };
-  }, [carouselApi, currentSongIndex, filteredSongs.length]);
+  }, [carouselApi, currentSongIndex, filteredSongs.length, isPlaying]);
 
   const value = {
     songs: filteredSongs,
