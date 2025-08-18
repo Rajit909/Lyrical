@@ -87,22 +87,35 @@ export function SongCard({ song }: SongCardProps) {
         data-ai-hint="album cover"
         priority
       />
-      <div className={cn(
-        "absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-transparent transition-opacity duration-500",
-        showLyrics && "opacity-0"
-      )} />
+      <div className="absolute inset-0 bg-black/60" />
       
-      <div className={cn(
-        "absolute bottom-40 left-4 right-4 text-white md:left-8 pointer-events-none transition-opacity duration-500",
-        showLyrics && "opacity-0"
-      )}>
-        <h2 className="text-3xl font-bold md:text-5xl font-headline">
-          {song.title}
-        </h2>
-        <p className="text-lg text-muted-foreground md:text-2xl">
-          {song.artist}
-        </p>
+      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white pointer-events-none">
+        <div className={cn(
+          "relative aspect-square w-full max-w-sm shrink-0 rounded-lg shadow-2xl transition-all duration-500",
+          showLyrics ? "w-32 -translate-y-16" : "w-full"
+        )}>
+          <Image
+            src={song.coverArt}
+            alt={`${song.title} cover art`}
+            fill
+            className="object-cover rounded-md"
+            priority
+          />
+        </div>
+
+        <div className={cn(
+          "flex flex-col items-center text-center mt-6 transition-opacity duration-500",
+          showLyrics && "opacity-0"
+        )}>
+          <h2 className="text-3xl font-bold md:text-4xl font-headline">
+            {song.title}
+          </h2>
+          <p className="text-lg text-muted-foreground md:text-xl">
+            {song.artist}
+          </p>
+        </div>
       </div>
+
 
       {showLyrics && (
          <div 
