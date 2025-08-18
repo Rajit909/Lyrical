@@ -136,29 +136,38 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     );
     setFilteredSongs(newFilteredSongs);
     
-    if (newFilteredSongs.length === 0) {
-        setCurrentSongIndex(null);
-    } else if (currentSongIndex === null || !newFilteredSongs.find(s => s.id === songs[currentSongIndex]?.id)) {
+    if (newFilteredSongs.length > 0) {
+      const currentSongStillExists = newFilteredSongs.some(s => s.id === currentSong?.id);
+      if (!currentSongStillExists) {
         setCurrentSongIndex(0);
         if (carouselApi) {
-            carouselApi.scrollTo(0);
+            carouselApi.scrollTo(0, true);
         }
+      }
+    } else {
+      setCurrentSongIndex(null);
     }
 
-  }, [searchTerm, songs, carouselApi, currentSongIndex]);
+  }, [searchTerm, songs, currentSong, carouselApi]);
 
 
   const play = useCallback((index?: number) => {
     const targetIndex = index ?? currentSongIndex ?? 0;
     if (targetIndex !== null && filteredSongs.length > 0 && audioRef.current) {
+        const wasPlaying = isPlaying;
         if(currentSongIndex !== targetIndex) {
             setCurrentSongIndex(targetIndex);
+            // If it was already playing, we want the new song to play immediately.
+            if(wasPlaying) {
+                // The useEffect for currentSong will handle the playback.
+                return;
+            }
         }
         audioRef.current.play().then(() => {
              setIsPlaying(true);
         }).catch(e => console.error("Playback failed", e));
     }
-  }, [currentSongIndex, filteredSongs.length]);
+  }, [currentSongIndex, filteredSongs.length, isPlaying]);
 
   const pause = useCallback(() => {
     if (audioRef.current) {
@@ -218,7 +227,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         if (!audioRef.current) throw new Error("Audio element not available");
         // Ensure the audio element is ready for the context
         if (audioRef.current.readyState === 0) {
-          await audioRef.current.load();
+          audioRef.current.load();
         }
 
         const songSource = context.createMediaElementSource(audioRef.current);
@@ -352,7 +361,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setProgress(currentTime);
 
       let newLyricIndex = -1;
-      // More robust way to find the current lyric
       for (let i = timedLyrics.length - 1; i >= 0; i--) {
         if (currentTime >= timedLyrics[i].time) {
           newLyricIndex = i;
@@ -403,21 +411,21 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
 
     if (currentSong) {
-      const wasPlaying = isPlayingRef.current && audio.src === currentSong.audioSrc;
-      
+      // Only change src if it's a different song
       if (audio.src !== currentSong.audioSrc) {
+        const wasPlaying = isPlayingRef.current;
         audio.src = currentSong.audioSrc;
         setProgress(0);
         setDuration(0);
         setCurrentLyricIndex(-1);
         audio.load();
-      }
 
-      if (isPlayingRef.current && !wasPlaying) {
-        audio.play().catch(e => {
-            console.error("Playback failed on song change:", e);
-            setIsPlaying(false);
-        });
+        if (wasPlaying) {
+            audio.play().catch(e => {
+                console.error("Playback failed on song change:", e);
+                setIsPlaying(false);
+            });
+        }
       }
     } else {
       audio.src = '';
@@ -501,7 +509,5 @@ export function useMusicPlayer() {
   }
   return context;
 }
-
-    
 
     
