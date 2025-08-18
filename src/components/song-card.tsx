@@ -7,6 +7,9 @@ import { ScrollArea } from './ui/scroll-area';
 import { useEffect, useRef, useCallback } from 'react';
 import { cn } from '@/lib/utils';
 import { useDebouncedCallback } from 'use-debounce';
+import { Button } from './ui/button';
+import { Pencil } from 'lucide-react';
+import { EditSongSheet } from './edit-song-sheet';
 
 interface SongCardProps {
   song: Song;
@@ -79,38 +82,53 @@ export function SongCard({ song }: SongCardProps) {
 
   return (
     <div className="relative h-full w-full" onClick={togglePlay}>
-      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white pointer-events-none">
-        <div className={cn(
-          "relative aspect-square w-full max-w-sm shrink-0 rounded-lg shadow-2xl transition-all duration-500",
-          showLyrics ? "w-32 -translate-y-16" : "w-full"
-        )}>
-          <Image
-            src={song.coverArt}
-            alt={`${song.title} cover art`}
-            fill
-            className="object-cover rounded-md"
-            data-ai-hint="album cover"
-            priority
-          />
-        </div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
+        <div className="absolute inset-0 bg-black/50" />
+        
+        <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
+            <div className={cn(
+                "relative w-full max-w-sm aspect-square shrink-0 rounded-lg shadow-2xl transition-all duration-500",
+                showLyrics ? "w-32 -translate-y-16" : "w-full"
+            )}>
+            <Image
+                src={song.coverArt}
+                alt={`${song.title} cover art`}
+                fill
+                className="object-cover rounded-md"
+                data-ai-hint="album cover"
+                priority
+            />
+            </div>
 
-        <div className={cn(
-          "flex flex-col items-center text-center mt-6 transition-opacity duration-500",
-          showLyrics && "opacity-0"
-        )}>
-          <h2 className="text-3xl font-bold md:text-4xl font-headline">
-            {song.title}
-          </h2>
-          <p className="text-lg text-muted-foreground md:text-xl">
-            {song.artist}
-          </p>
+            <div className={cn(
+                "flex flex-col items-center text-center mt-6 transition-opacity duration-500 w-full",
+                showLyrics && "opacity-0"
+            )}>
+                <div className="flex items-center gap-4">
+                    <h2 className="text-3xl font-bold md:text-4xl font-headline">
+                        {song.title}
+                    </h2>
+                    <EditSongSheet song={song}>
+                        <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="text-white/70 hover:text-white"
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <Pencil className="h-5 w-5" />
+                        </Button>
+                    </EditSongSheet>
+                </div>
+                <p className="text-lg text-muted-foreground md:text-xl">
+                    {song.artist}
+                </p>
+            </div>
         </div>
       </div>
 
-
       {showLyrics && (
          <div 
-          className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+          className="absolute inset-0 bg-black/70 backdrop-blur-sm z-20"
           onClick={e => e.stopPropagation()}
         >
           <ScrollArea 
