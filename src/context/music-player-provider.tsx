@@ -103,7 +103,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/songs');
       if (!response.ok) {
-        throw new Error(`Failed to fetch songs: ${response.statusText}`);
+        throw new Error(`Failed to fetch songs`);
       }
       const data: Song[] = await response.json();
       setSongs(data);
@@ -134,16 +134,13 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     );
     setFilteredSongs(newFilteredSongs);
     
-    if (newFilteredSongs.length === 0) {
-      setCurrentSongIndex(null);
-    } else if (currentSongIndex === null || !newFilteredSongs.find(s => s.id === currentSong?.id)) {
+    if (newFilteredSongs.length > 0 && currentSongIndex === null) {
       setCurrentSongIndex(0);
-      if (carouselApi) {
-        carouselApi.scrollTo(0, true);
-      }
+    } else if (newFilteredSongs.length === 0) {
+      setCurrentSongIndex(null);
     }
 
-  }, [searchTerm, songs, carouselApi]);
+  }, [searchTerm, songs, currentSongIndex]);
 
 
   const play = useCallback((index?: number) => {
@@ -214,13 +211,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const micSource = context.createMediaStreamSource(micStream);
         
         if (!audioRef.current) throw new Error("Audio element not available");
-        
-        if(audioSourcesRef.current.length === 0) {
-          const trackSource = context.createMediaElementSource(audioRef.current);
-          audioSourcesRef.current.push(trackSource);
-        }
-        const songSource = audioSourcesRef.current[0];
 
+        const songSource = context.createMediaElementSource(audioRef.current);
+        audioSourcesRef.current = [songSource];
+        
         const mixedStreamDestination = context.createMediaStreamDestination();
 
         micSource.connect(mixedStreamDestination);
@@ -244,8 +238,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             
             micStream.getTracks().forEach(track => track.stop());
             if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-              audioContextRef.current.close();
+              audioContextRef.current.close().catch(e => console.error("Error closing audio context", e));
             }
+            audioSourcesRef.current = [];
         };
 
         recorder.start();
@@ -271,7 +266,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           pause();
           micStreamRef.current?.getTracks().forEach(track => track.stop());
           if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-            audioContextRef.current.close();
+            audioContextRef.current.close().catch(e => console.error("Error closing audio context", e));
           }
       }
   }, [mediaRecorder, isRecording, pause]);
