@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -86,7 +87,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   isPlayingRef.current = isPlaying;
 
   const audioContextRef = useRef<AudioContext | null>(null);
-  const audioSourcesRef = useRef<MediaElementAudioSourceNode[]>([]);
   const micStreamRef = useRef<MediaStream | null>(null);
 
 
@@ -103,7 +103,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/songs');
       if (!response.ok) {
-        throw new Error(`Failed to fetch songs`);
+        const errorData = await response.json().catch(() => ({}));
+        console.error('Failed to fetch songs response:', errorData);
+        throw new Error(`Failed to fetch songs: ${response.statusText}`);
       }
       const data: Song[] = await response.json();
       setSongs(data);
@@ -134,13 +136,16 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     );
     setFilteredSongs(newFilteredSongs);
     
-    if (newFilteredSongs.length > 0 && currentSongIndex === null) {
-      setCurrentSongIndex(0);
-    } else if (newFilteredSongs.length === 0) {
-      setCurrentSongIndex(null);
+    if (newFilteredSongs.length === 0) {
+        setCurrentSongIndex(null);
+    } else if (currentSongIndex === null || !newFilteredSongs.find(s => s.id === songs[currentSongIndex]?.id)) {
+        setCurrentSongIndex(0);
+        if (carouselApi) {
+            carouselApi.scrollTo(0);
+        }
     }
 
-  }, [searchTerm, songs, currentSongIndex]);
+  }, [searchTerm, songs, carouselApi]);
 
 
   const play = useCallback((index?: number) => {
@@ -211,9 +216,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const micSource = context.createMediaStreamSource(micStream);
         
         if (!audioRef.current) throw new Error("Audio element not available");
+        // Ensure the audio element is ready for the context
+        if (audioRef.current.readyState === 0) {
+          audioRef.current.load();
+        }
 
         const songSource = context.createMediaElementSource(audioRef.current);
-        audioSourcesRef.current = [songSource];
         
         const mixedStreamDestination = context.createMediaStreamDestination();
 
@@ -240,7 +248,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
               audioContextRef.current.close().catch(e => console.error("Error closing audio context", e));
             }
-            audioSourcesRef.current = [];
         };
 
         recorder.start();
@@ -345,6 +352,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setProgress(currentTime);
 
       let newLyricIndex = -1;
+      // More robust way to find the current lyric
       for (let i = timedLyrics.length - 1; i >= 0; i--) {
         if (currentTime >= timedLyrics[i].time) {
           newLyricIndex = i;
@@ -359,11 +367,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
     const handleDurationChange = () => setDuration(audio.duration);
     const handleSongEnd = () => {
-      if (carouselApi && carouselApi.canScrollNext()) {
-        carouselApi.scrollNext();
-      } else {
         setIsPlaying(false);
-      }
+        if (carouselApi && carouselApi.canScrollNext()) {
+            carouselApi.scrollNext();
+        }
     };
     
     audio.addEventListener('timeupdate', handleTimeUpdate);
@@ -400,7 +407,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (currentSong) {
       if (audio.src !== currentSong.audioSrc) {
         audio.src = currentSong.audioSrc;
-        audio.load(); 
+        audio.load();
       }
       
       setCurrentLyricIndex(-1);
@@ -414,10 +421,25 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           });
         }
       };
-  
-      if (wasPlaying) {
+      
+      const handleCanPlayThrough = () => {
+        if (wasPlaying) {
           playAudio();
+        }
+      };
+  
+      // Wait for the browser to have enough data to play smoothly
+      audio.addEventListener('canplaythrough', handleCanPlayThrough);
+  
+      // If not playing, just load the metadata
+      if (!wasPlaying) {
+        audio.load();
       }
+  
+      return () => {
+        audio.removeEventListener('canplaythrough', handleCanPlayThrough);
+      };
+  
     } else {
       audio.src = '';
       setIsPlaying(false);
@@ -432,20 +454,23 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (!carouselApi) return;
   
     const onSelect = () => {
-      const newIndex = carouselApi.selectedScrollSnap();
-      if (currentSongIndex !== newIndex && filteredSongs[newIndex]) {
-        setCurrentSongIndex(newIndex);
-        if (isPlayingRef.current || !audioRef.current?.paused) {
-           setIsPlaying(true);
+        const newIndex = carouselApi.selectedScrollSnap();
+        if (currentSongIndex !== newIndex && filteredSongs[newIndex]) {
+            setCurrentSongIndex(newIndex);
+            // This ensures play state is respected on scroll
+            if (isPlayingRef.current) {
+                setIsPlaying(true);
+            }
         }
-      }
     };
   
     carouselApi.on('select', onSelect);
+    carouselApi.on('reInit', onSelect);
   
     return () => {
       if (carouselApi.off) { 
         carouselApi.off('select', onSelect);
+        carouselApi.off('reInit', onSelect);
       }
     };
   }, [carouselApi, currentSongIndex, filteredSongs]);
@@ -485,7 +510,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   return (
     <MusicPlayerContext.Provider value={value}>
       {children}
-      <audio ref={audioRef} />
+      <audio ref={audioRef} preload="metadata" />
       <audio ref={recordingAudioRef} />
     </MusicPlayerContext.Provider>
   );
@@ -498,3 +523,5 @@ export function useMusicPlayer() {
   }
   return context;
 }
+
+    
