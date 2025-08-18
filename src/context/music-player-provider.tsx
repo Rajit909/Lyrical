@@ -430,8 +430,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     const onSelect = () => {
       const newIndex = carouselApi.selectedScrollSnap();
       if (currentSongIndex !== newIndex) {
-        setCurrentSongIndex(newIndex);
         if (filteredSongs.length > 0) {
+          setCurrentSongIndex(newIndex);
           setIsPlaying(true); // Auto-play the new song
         }
       }
