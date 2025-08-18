@@ -121,7 +121,7 @@ export function SongCard({ song }: SongCardProps) {
                     ref={index === currentLyricIndex ? activeLyricRef : null}
                     data-lyric-time={lyric.time}
                     className={cn(
-                      'text-center text-3xl font-bold transition-all duration-300 py-4',
+                      'text-center text-2xl font-bold transition-all duration-300 py-4',
                       index === currentLyricIndex ? 'text-primary scale-105' : 'text-white/60'
                     )}
                   >
