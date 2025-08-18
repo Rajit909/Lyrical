@@ -145,7 +145,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         }
     }
 
-  }, [searchTerm, songs, carouselApi]);
+  }, [searchTerm, songs, carouselApi, currentSongIndex]);
 
 
   const play = useCallback((index?: number) => {
@@ -218,7 +218,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         if (!audioRef.current) throw new Error("Audio element not available");
         // Ensure the audio element is ready for the context
         if (audioRef.current.readyState === 0) {
-          audioRef.current.load();
+          await audioRef.current.load();
         }
 
         const songSource = context.createMediaElementSource(audioRef.current);
@@ -401,45 +401,24 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-  
-    const wasPlaying = isPlayingRef.current;
-  
+
     if (currentSong) {
+      const wasPlaying = isPlayingRef.current && audio.src === currentSong.audioSrc;
+      
       if (audio.src !== currentSong.audioSrc) {
         audio.src = currentSong.audioSrc;
+        setProgress(0);
+        setDuration(0);
+        setCurrentLyricIndex(-1);
         audio.load();
       }
-      
-      setCurrentLyricIndex(-1);
-  
-      const playAudio = () => {
-        const playPromise = audio.play();
-        if (playPromise !== undefined) {
-          playPromise.catch(e => {
-            console.error("Autoplay was prevented:", e);
+
+      if (isPlayingRef.current && !wasPlaying) {
+        audio.play().catch(e => {
+            console.error("Playback failed on song change:", e);
             setIsPlaying(false);
-          });
-        }
-      };
-      
-      const handleCanPlayThrough = () => {
-        if (wasPlaying) {
-          playAudio();
-        }
-      };
-  
-      // Wait for the browser to have enough data to play smoothly
-      audio.addEventListener('canplaythrough', handleCanPlayThrough);
-  
-      // If not playing, just load the metadata
-      if (!wasPlaying) {
-        audio.load();
+        });
       }
-  
-      return () => {
-        audio.removeEventListener('canplaythrough', handleCanPlayThrough);
-      };
-  
     } else {
       audio.src = '';
       setIsPlaying(false);
@@ -457,7 +436,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const newIndex = carouselApi.selectedScrollSnap();
         if (currentSongIndex !== newIndex && filteredSongs[newIndex]) {
             setCurrentSongIndex(newIndex);
-            // This ensures play state is respected on scroll
             if (isPlayingRef.current) {
                 setIsPlaying(true);
             }
@@ -523,5 +501,7 @@ export function useMusicPlayer() {
   }
   return context;
 }
+
+    
 
     
