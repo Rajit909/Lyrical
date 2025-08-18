@@ -150,26 +150,38 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
   }, [searchTerm, songs, carouselApi, currentSong?.id]);
 
+  const playSongAtIndex = useCallback((index: number) => {
+    if (index >= 0 && index < filteredSongs.length && audioRef.current) {
+        const songToPlay = filteredSongs[index];
+        const audio = audioRef.current;
+
+        if (audio.src !== songToPlay.audioSrc) {
+          audio.src = songToPlay.audioSrc;
+          audio.load();
+        }
+
+        const playPromise = audio.play();
+        if (playPromise !== undefined) {
+            playPromise.then(() => {
+                setIsPlaying(true);
+            }).catch(e => {
+                console.error("Playback failed", e);
+                setIsPlaying(false);
+            });
+        }
+    }
+  }, [filteredSongs]);
 
   const play = useCallback((index?: number) => {
     const targetIndex = index ?? currentSongIndex ?? 0;
-    if (targetIndex !== null && filteredSongs.length > 0 && audioRef.current) {
-        const wasPlaying = isPlayingRef.current;
+    if (targetIndex !== null && filteredSongs.length > 0) {
         if(currentSongIndex !== targetIndex) {
             setCurrentSongIndex(targetIndex);
-            // If the player was already playing, we want the new song to play immediately.
-            // Setting the index will trigger the useEffect for song change.
-            if(wasPlaying) {
-                // The useEffect will handle the playback.
-                return;
-            }
         }
-        // This ensures play is attempted.
-        audioRef.current.play().then(() => {
-             setIsPlaying(true);
-        }).catch(e => console.error("Playback failed", e));
+        playSongAtIndex(targetIndex);
     }
-  }, [currentSongIndex, filteredSongs.length]);
+  }, [currentSongIndex, filteredSongs.length, playSongAtIndex]);
+
 
   const pause = useCallback(() => {
     if (audioRef.current) {
@@ -228,48 +240,61 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         
         if (!audioRef.current) throw new Error("Audio element not available");
         
-        // This is crucial to re-establish the connection in a new context.
         audioRef.current.load(); // Reload to ensure it's ready for a new context
+        
         const onCanPlay = () => {
-          if (!audioRef.current) return;
+          if (!audioRef.current || !audioContextRef.current) return;
           audioRef.current.removeEventListener('canplay', onCanPlay);
 
-          const songSource = context.createMediaElementSource(audioRef.current);
-          const mixedStreamDestination = context.createMediaStreamDestination();
+          try {
+            const songSource = audioContextRef.current.createMediaElementSource(audioRef.current);
+            const mixedStreamDestination = audioContextRef.current.createMediaStreamDestination();
 
-          micSource.connect(mixedStreamDestination);
-          songSource.connect(mixedStreamDestination);
-          songSource.connect(context.destination);
+            micSource.connect(mixedStreamDestination);
+            songSource.connect(mixedStreamDestination);
+            songSource.connect(audioContextRef.current.destination);
 
-          const recorder = new MediaRecorder(mixedStreamDestination.stream);
-          setMediaRecorder(recorder);
-          recordedChunks.current = [];
-          
-          recorder.ondataavailable = (event) => {
-              if (event.data.size > 0) {
-                  recordedChunks.current.push(event.data);
-              }
-          };
+            const recorder = new MediaRecorder(mixedStreamDestination.stream);
+            setMediaRecorder(recorder);
+            recordedChunks.current = [];
+            
+            recorder.ondataavailable = (event) => {
+                if (event.data.size > 0) {
+                    recordedChunks.current.push(event.data);
+                }
+            };
 
-          recorder.onstop = () => {
-              const blob = new Blob(recordedChunks.current, { type: 'audio/webm' });
-              const url = URL.createObjectURL(blob);
-              setRecordedAudioUrl(url);
-              
-              micStream.getTracks().forEach(track => track.stop());
-              if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
-                audioContextRef.current.close().catch(e => console.error("Error closing audio context", e));
-              }
-          };
+            recorder.onstop = () => {
+                const blob = new Blob(recordedChunks.current, { type: 'audio/webm' });
+                const url = URL.createObjectURL(blob);
+                setRecordedAudioUrl(url);
+                
+                micStream.getTracks().forEach(track => track.stop());
+                if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
+                  audioContextRef.current.close().catch(e => console.error("Error closing audio context", e));
+                }
+            };
 
-          recorder.start();
-          setIsRecording(true);
-          if (currentSong) {
-              play();
+            recorder.start();
+            setIsRecording(true);
+            if (currentSong) {
+                play();
+            }
+          } catch(e) {
+             console.error("Error setting up audio graph:", e);
+             toast({
+                title: "Recording Error",
+                description: "Could not mix audio. Please try again.",
+                variant: "destructive",
+             });
+             setIsPracticeMode(false);
           }
         };
 
         audioRef.current.addEventListener('canplay', onCanPlay);
+        if (audioRef.current.readyState >= 3) {
+            onCanPlay();
+        }
 
     } catch (err) {
         console.error("Failed to start recording:", err);
@@ -368,7 +393,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setProgress(currentTime);
 
       let newLyricIndex = -1;
-      // This is a more reliable way to find the current lyric.
       for (let i = timedLyrics.length - 1; i >= 0; i--) {
         if (currentTime >= timedLyrics[i].time) {
           newLyricIndex = i;
@@ -419,21 +443,13 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return;
   
     if (currentSong) {
-      const wasPlaying = isPlayingRef.current;
-      if (audio.src !== currentSong.audioSrc) {
-        audio.src = currentSong.audioSrc;
-        setProgress(0);
-        setDuration(0);
-        setCurrentLyricIndex(-1);
-        audio.load();
-  
-        if (wasPlaying) {
-           audio.play().catch(e => {
-             console.error("Playback failed on song change:", e);
-             setIsPlaying(false);
-           });
+        if (audio.src !== currentSong.audioSrc) {
+            audio.src = currentSong.audioSrc;
+            setProgress(0);
+            setDuration(0);
+            setCurrentLyricIndex(-1);
+            audio.load();
         }
-      }
     } else {
       audio.src = '';
       setIsPlaying(false);
@@ -449,11 +465,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     const onSelect = () => {
       const newIndex = carouselApi.selectedScrollSnap();
       if (currentSongIndex !== newIndex) {
-        if(isPlayingRef.current) {
-          // Keep it playing
-          setIsPlaying(true);
-        }
         setCurrentSongIndex(newIndex);
+        if (isPlayingRef.current) {
+          playSongAtIndex(newIndex);
+        }
       }
     };
   
@@ -466,7 +481,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         carouselApi.off('reInit', onSelect);
       }
     };
-  }, [carouselApi, currentSongIndex]);
+  }, [carouselApi, currentSongIndex, playSongAtIndex]);
 
   const value = {
     songs: filteredSongs,
@@ -516,5 +531,3 @@ export function useMusicPlayer() {
   }
   return context;
 }
-
-    
