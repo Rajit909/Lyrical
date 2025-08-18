@@ -131,17 +131,17 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     );
     setFilteredSongs(newFilteredSongs);
     
-    // Only reset the index if the current song is no longer in the filtered list
-    const currentSongInFiltered = currentSong ? newFilteredSongs.find(s => s.id === currentSong.id) : false;
-    if (!currentSongInFiltered) {
-        const newIndex = newFilteredSongs.length > 0 ? 0 : null;
-        setCurrentSongIndex(newIndex);
-        if (carouselApi && newIndex === 0) {
-            carouselApi.scrollTo(0, true);
-        }
+    // Reset index and scroll to top if list becomes empty or first item changes
+    if (newFilteredSongs.length === 0) {
+      setCurrentSongIndex(null);
+    } else if (currentSongIndex === null || !newFilteredSongs.find(s => s.id === (filteredSongs[currentSongIndex]?.id))) {
+      setCurrentSongIndex(0);
+       if (carouselApi) {
+          carouselApi.scrollTo(0, true);
+       }
     }
 
-  }, [searchTerm, songs, carouselApi, currentSong]);
+  }, [searchTerm, songs, carouselApi, currentSongIndex, filteredSongs]);
 
 
   const play = useCallback((index?: number) => {
@@ -324,12 +324,15 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       const currentTime = audio.currentTime;
       setProgress(currentTime);
 
-      const newLyricIndex = timedLyrics.findIndex((lyric, index) => {
-        const nextLyric = timedLyrics[index + 1];
-        return currentTime >= lyric.time && (!nextLyric || currentTime < nextLyric.time);
-      });
+      let newLyricIndex = -1;
+      for (let i = timedLyrics.length - 1; i >= 0; i--) {
+        if (currentTime >= timedLyrics[i].time) {
+          newLyricIndex = i;
+          break;
+        }
+      }
 
-      if (newLyricIndex !== -1 && newLyricIndex !== currentLyricIndex) {
+      if (newLyricIndex !== currentLyricIndex) {
         setCurrentLyricIndex(newLyricIndex);
       }
     };
@@ -340,6 +343,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           if (carouselApi.canScrollNext()) {
             carouselApi.scrollNext();
           } else {
+            // Optional: loop to the first song or just stop
             setIsPlaying(false);
           }
       }
@@ -373,26 +377,42 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-
+  
+    const wasPlaying = isPlayingRef.current;
+  
     if (currentSong) {
-      audio.src = currentSong.audioSrc;
-      setCurrentLyricIndex(-1);
+      // Set the new source. The browser will start loading it.
+      if (audio.src !== currentSong.audioSrc) {
+        audio.src = currentSong.audioSrc;
+        audio.load(); // This is important
+      }
       
+      setCurrentLyricIndex(-1);
+  
       const playAudio = () => {
         const playPromise = audio.play();
         if (playPromise !== undefined) {
           playPromise.catch(e => {
-            // Autoplay is often blocked by browsers, this is expected.
-            // We'll set isPlaying to false to reflect the actual state.
+            console.error("Autoplay was prevented:", e);
             setIsPlaying(false);
           });
         }
-      }
-
-      if (isPlayingRef.current) {
-        // Load and then play to avoid race conditions
-        audio.load();
-        audio.addEventListener('canplaythrough', playAudio, { once: true });
+      };
+  
+      if (wasPlaying) {
+        // If the intention is to play, wait until the browser says it's ready.
+        const canPlayHandler = () => playAudio();
+        audio.addEventListener('canplaythrough', canPlayHandler, { once: true });
+  
+        // Fallback in case 'canplaythrough' doesn't fire (e.g., already loaded)
+        if(audio.readyState >= 3) {
+            playAudio();
+            audio.removeEventListener('canplaythrough', canPlayHandler);
+        }
+  
+        return () => {
+          audio.removeEventListener('canplaythrough', canPlayHandler);
+        };
       }
     } else {
       audio.src = '';
@@ -403,22 +423,25 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [currentSong]);
   
+  
   useEffect(() => {
     if (!carouselApi) return;
+  
     const onSelect = () => {
-        const newIndex = carouselApi.selectedScrollSnap();
-        if(currentSongIndex !== newIndex){
-            setCurrentSongIndex(newIndex);
-            if (filteredSongs.length > 0) {
-              setIsPlaying(true); 
-            }
+      const newIndex = carouselApi.selectedScrollSnap();
+      if (currentSongIndex !== newIndex) {
+        setCurrentSongIndex(newIndex);
+        if (filteredSongs.length > 0) {
+          setIsPlaying(true); // Auto-play the new song
         }
+      }
     };
+  
     carouselApi.on('select', onSelect);
-
+  
     return () => {
-      if (carouselApi.off) {
-        carouselApi.off('select', onSelect)
+      if (carouselApi.off) { // Check if 'off' method exists
+        carouselApi.off('select', onSelect);
       }
     };
   }, [carouselApi, currentSongIndex, filteredSongs.length]);
