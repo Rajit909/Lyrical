@@ -148,7 +148,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       setCurrentSongIndex(null);
     }
 
-  }, [searchTerm, songs, currentSong, carouselApi]);
+  }, [searchTerm, songs, carouselApi]);
 
 
   const play = useCallback((index?: number) => {
@@ -225,9 +225,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         const micSource = context.createMediaStreamSource(micStream);
         
         if (!audioRef.current) throw new Error("Audio element not available");
+        
         // Ensure the audio element is ready for the context
         if (audioRef.current.readyState === 0) {
-          audioRef.current.load();
+          await new Promise((resolve) => {
+            if (audioRef.current) {
+                audioRef.current.oncanplay = resolve;
+            }
+          });
         }
 
         const songSource = context.createMediaElementSource(audioRef.current);
@@ -409,22 +414,21 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-
+  
     if (currentSong) {
-      // Only change src if it's a different song
+      const wasPlaying = isPlayingRef.current;
       if (audio.src !== currentSong.audioSrc) {
-        const wasPlaying = isPlayingRef.current;
         audio.src = currentSong.audioSrc;
         setProgress(0);
         setDuration(0);
         setCurrentLyricIndex(-1);
         audio.load();
-
+  
         if (wasPlaying) {
-            audio.play().catch(e => {
-                console.error("Playback failed on song change:", e);
-                setIsPlaying(false);
-            });
+          audio.play().catch(e => {
+            console.error("Playback failed on song change:", e);
+            setIsPlaying(false);
+          });
         }
       }
     } else {
@@ -436,18 +440,17 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [currentSong]);
   
-  
   useEffect(() => {
     if (!carouselApi) return;
   
     const onSelect = () => {
-        const newIndex = carouselApi.selectedScrollSnap();
-        if (currentSongIndex !== newIndex && filteredSongs[newIndex]) {
-            setCurrentSongIndex(newIndex);
-            if (isPlayingRef.current) {
-                setIsPlaying(true);
-            }
+      const newIndex = carouselApi.selectedScrollSnap();
+      if (currentSongIndex !== newIndex) {
+        setCurrentSongIndex(newIndex);
+        if (isPlayingRef.current) {
+          setIsPlaying(true);
         }
+      }
     };
   
     carouselApi.on('select', onSelect);
@@ -459,7 +462,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         carouselApi.off('reInit', onSelect);
       }
     };
-  }, [carouselApi, currentSongIndex, filteredSongs]);
+  }, [carouselApi, currentSongIndex]);
 
   const value = {
     songs: filteredSongs,
@@ -509,5 +512,3 @@ export function useMusicPlayer() {
   }
   return context;
 }
-
-    
