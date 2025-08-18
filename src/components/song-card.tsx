@@ -114,7 +114,7 @@ export function SongCard({ song }: SongCardProps) {
             onScroll={handleLyricsScroll}
             ref={scrollAreaRef}
           >
-              <div className="container mx-auto flex min-h-[calc(100%+1px)] flex-col justify-center py-24">
+              <div className="container mx-auto flex min-h-[calc(100%+1px)] flex-col justify-start pt-[33vh] pb-24">
                 {lyricsToShow.map((lyric, index) => (
                   <p
                     key={index}
