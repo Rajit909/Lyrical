@@ -32,8 +32,8 @@ import type { Song } from '@/lib/types';
 const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg'];
 
 const formSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  artist: z.string().min(1, 'Artist is required'),
+  title: z.string().optional(),
+  artist: z.string().optional(),
   // Audio file is optional on edit
   audioFile: z
     .custom<FileList>()

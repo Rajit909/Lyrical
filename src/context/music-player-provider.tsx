@@ -24,8 +24,13 @@ type AddSongData = {
     coverArt?: string;
 };
 
-type UpdateSongData = Omit<AddSongData, 'audioFile'> & {
+type UpdateSongData = {
+    title?: string;
+    artist?: string;
     audioFile?: FileList;
+    lyrics?: string;
+    timedLyrics?: string;
+    coverArt?: string;
 }
 
 
@@ -159,8 +164,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (index >= 0 && index < filteredSongs.length && audioRef.current) {
         const songToPlay = filteredSongs[index];
         const audio = audioRef.current;
+        
+        // This flag helps prevent race conditions
+        let isStale = false;
 
         const startPlayback = () => {
+            if (isStale || !audioRef.current || audio.src !== songToPlay.audioSrc) return;
             const playPromise = audio.play();
             if (playPromise !== undefined) {
                 playPromise.then(() => {
@@ -175,7 +184,18 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         if (audio.src !== songToPlay.audioSrc) {
             audio.src = songToPlay.audioSrc;
             audio.load();
-            audio.addEventListener('canplay', startPlayback, { once: true });
+            const canPlayHandler = () => {
+              if (isPlayingRef.current) {
+                 startPlayback();
+              }
+            };
+            audio.addEventListener('canplay', canPlayHandler, { once: true });
+            
+            // Cleanup function to prevent playing stale audio
+            return () => {
+                isStale = true;
+                audio.removeEventListener('canplay', canPlayHandler);
+            };
         } else {
             startPlayback();
         }
@@ -205,6 +225,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (isPlayingRef.current) {
       pause();
     } else {
+      setIsPlaying(true); // Optimistically set to playing
       play();
     }
   }, [play, pause, filteredSongs.length]);
@@ -240,14 +261,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   
   const updateSong = useCallback(async (songId: string, data: UpdateSongData) => {
     const formData = new FormData();
-    formData.append('title', data.title);
-    formData.append('artist', data.artist);
+    if (data.title) formData.append('title', data.title);
+    if (data.artist) formData.append('artist', data.artist);
     if (data.audioFile?.[0]) {
         formData.append('audioFile', data.audioFile[0]);
     }
-    formData.append('lyrics', data.lyrics || '');
-    formData.append('timedLyrics', data.timedLyrics || '');
-    formData.append('coverArt', data.coverArt || 'https://placehold.co/800x800.png');
+    if (data.lyrics) formData.append('lyrics', data.lyrics);
+    if (data.timedLyrics) formData.append('timedLyrics', data.timedLyrics);
+    if (data.coverArt) formData.append('coverArt', data.coverArt);
 
     const response = await fetch(`/api/songs/${songId}`, {
         method: 'PUT',
@@ -279,12 +300,15 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         
         if (!audioRef.current) throw new Error("Audio element not available");
         
-        audioRef.current.src = currentSong?.audioSrc || '';
-        audioRef.current.load();
+        // Ensure audio element is ready for a new recording session.
+        if(audioRef.current.src !== currentSong?.audioSrc) {
+          audioRef.current.src = currentSong?.audioSrc || '';
+          audioRef.current.load();
+        }
         
         const onCanPlay = () => {
           if (!audioRef.current || !audioContextRef.current || audioContextRef.current.state === 'closed') return;
-          audioRef.current.removeEventListener('canplay', onCanPlay);
+          audioRef.current.removeEventListener('canplaythrough', onCanPlay);
 
           try {
             const songSource = audioContextRef.current.createMediaElementSource(audioRef.current);
@@ -317,7 +341,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
 
             recorder.start();
             setIsRecording(true);
-            play();
+            setIsPlaying(true);
+            audioRef.current.play().catch(e => console.error("Playback failed during recording start:", e));
           } catch(e) {
              console.error("Error setting up audio graph:", e);
              toast({
@@ -329,9 +354,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
           }
         };
 
-        audioRef.current.addEventListener('canplay', onCanPlay);
-        if (audioRef.current.readyState >= 3) { // readyState HAVE_ENOUGH_DATA
-            onCanPlay();
+        if (audioRef.current.readyState >= 4) { // HAVE_ENOUGH_DATA
+          onCanPlay();
+        } else {
+          audioRef.current.addEventListener('canplaythrough', onCanPlay, { once: true });
         }
 
     } catch (err) {
@@ -343,7 +369,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         });
         setIsPracticeMode(false);
     }
-  }, [currentSong, play, toast]);
+  }, [currentSong, toast]);
 
   const stopRecording = useCallback(() => {
       if (mediaRecorder && isRecording) {
@@ -477,22 +503,31 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Effect for handling the current song change
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
   
     if (currentSong) {
       if (audio.src !== currentSong.audioSrc) {
-          audio.src = currentSong.audioSrc;
-          setProgress(0);
-          setDuration(0);
-          setCurrentLyricIndex(-1);
+        audio.src = currentSong.audioSrc;
+        setProgress(0);
+        setDuration(0);
+        setCurrentLyricIndex(-1);
+        
+        const wasPlaying = isPlayingRef.current;
+        audio.load();
+        
+        if (wasPlaying) {
+          const canPlayHandler = () => {
+            audio.play().catch(e => console.error("Autoplay interrupted", e));
+          };
+          audio.addEventListener('canplay', canPlayHandler, { once: true });
           
-          const wasPlaying = isPlayingRef.current;
-          audio.load();
-          if (wasPlaying) {
-            audio.addEventListener('canplay', () => audio.play(), { once: true });
-          }
+          return () => {
+            audio.removeEventListener('canplay', canPlayHandler);
+          };
+        }
       }
     } else {
       audio.src = '';
@@ -503,6 +538,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   }, [currentSong]);
   
+  // Effect for handling carousel selection
   useEffect(() => {
     if (!carouselApi) return;
   
@@ -510,6 +546,27 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
       const newIndex = carouselApi.selectedScrollSnap();
       if (currentSongIndex !== newIndex) {
         setCurrentSongIndex(newIndex);
+        if (isPlayingRef.current) {
+          // We need a slight delay to allow the state to update and the new song to load
+          setTimeout(() => {
+              const newSong = filteredSongs[newIndex];
+              if (audioRef.current && newSong) {
+                  if (audioRef.current.src !== newSong.audioSrc) {
+                      audioRef.current.src = newSong.audioSrc;
+                      audioRef.current.load();
+                      const playPromise = audioRef.current.play();
+                      if (playPromise !== undefined) {
+                          playPromise.catch(error => console.error("Playback was interrupted", error));
+                      }
+                  } else {
+                      const playPromise = audioRef.current.play();
+                       if (playPromise !== undefined) {
+                          playPromise.catch(error => console.error("Playback was interrupted", error));
+                      }
+                  }
+              }
+          }, 0);
+        }
       }
     };
   
@@ -522,7 +579,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
         carouselApi.off('reInit', onSelect);
       }
     };
-  }, [carouselApi, currentSongIndex]);
+  }, [carouselApi, currentSongIndex, filteredSongs]);
 
   const value = {
     songs: filteredSongs,

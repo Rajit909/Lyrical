@@ -43,31 +43,26 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         const bucket = new GridFSBucket(db, { bucketName: 'audio' });
 
         const formData = await request.formData();
-        const title = formData.get('title') as string;
-        const artist = formData.get('artist') as string;
-        const lyrics = formData.get('lyrics') as string;
-        const timedLyrics = formData.get('timedLyrics') as string;
-        const coverArt = formData.get('coverArt') as string;
+        const title = formData.get('title') as string | null;
+        const artist = formData.get('artist') as string | null;
+        const lyrics = formData.get('lyrics') as string | null;
+        const timedLyrics = formData.get('timedLyrics') as string | null;
+        const coverArt = formData.get('coverArt') as string | null;
         const audioFile = formData.get('audioFile') as File | null;
         
         const songId = new ObjectId(params.id);
-
-        if (!title || !artist) {
-            return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
-        }
 
         const songToUpdate = await db.collection('songs').findOne({ _id: songId });
         if (!songToUpdate) {
             return NextResponse.json({ error: 'Song not found' }, { status: 404 });
         }
 
-        const updateData: any = {
-            title,
-            artist,
-            lyrics,
-            timedLyrics,
-            coverArt,
-        };
+        const updateData: any = {};
+        if (title) updateData.title = title;
+        if (artist) updateData.artist = artist;
+        if (lyrics !== null) updateData.lyrics = lyrics;
+        if (timedLyrics !== null) updateData.timedLyrics = timedLyrics;
+        if (coverArt !== null) updateData.coverArt = coverArt;
 
         let newAudioFileId = songToUpdate.audioFileId;
 
@@ -98,19 +93,23 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
             updateData.audioFileId = newAudioFileId;
         }
 
-        await db.collection('songs').updateOne({ _id: songId }, { $set: updateData });
+        if (Object.keys(updateData).length > 0) {
+            await db.collection('songs').updateOne({ _id: songId }, { $set: updateData });
+        }
 
-        const updatedSong = {
+        const finalSong = await db.collection('songs').findOne({ _id: songId });
+        
+        const responseSong = {
             id: songId.toString(),
-            title,
-            artist,
-            lyrics,
-            timedLyrics,
-            coverArt,
-            audioSrc: `/api/songs/audio/${newAudioFileId.toString()}`
+            title: finalSong?.title,
+            artist: finalSong?.artist,
+            lyrics: finalSong?.lyrics,
+            timedLyrics: finalSong?.timedLyrics,
+            coverArt: finalSong?.coverArt,
+            audioSrc: `/api/songs/audio/${(finalSong?.audioFileId || newAudioFileId).toString()}`
         };
         
-        return NextResponse.json(updatedSong, { status: 200 });
+        return NextResponse.json(responseSong, { status: 200 });
     } catch (e) {
         console.error('Failed to update song:', e);
         return NextResponse.json({ error: 'Failed to update song' }, { status: 500 });
