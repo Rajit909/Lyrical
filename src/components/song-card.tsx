@@ -113,8 +113,8 @@ export function SongCard({ song }: SongCardProps) {
       <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
         <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
             <div className={cn(
-                "relative w-full max-w-md aspect-square shrink-0 rounded-lg shadow-2xl transition-all duration-500",
-                showLyrics ? "w-40 -translate-y-16" : "w-full"
+                "relative aspect-square shrink-0 rounded-lg shadow-2xl transition-all duration-500",
+                showLyrics ? "w-48 -translate-y-16" : "w-full max-w-md"
             )}>
               <Image
                   src={song.coverArt || 'https://placehold.co/800x800.png'}
