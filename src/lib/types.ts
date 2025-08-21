@@ -13,6 +13,7 @@ export type Song = {
   coverArt: string;
   lyrics: string;
   timedLyrics?: string;
+  isFavorite?: boolean;
 };
 
 export type SongWithId = {
@@ -22,6 +23,7 @@ export type SongWithId = {
     coverArt: string;
     lyrics: string;
     timedLyrics?: string;
+    isFavorite?: boolean;
     audioFileId: ObjectId;
 }
 

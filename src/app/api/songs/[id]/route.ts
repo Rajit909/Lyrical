@@ -49,6 +49,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         const timedLyrics = formData.get('timedLyrics') as string | null;
         const coverArt = formData.get('coverArt') as string | null;
         const audioFile = formData.get('audioFile') as File | null;
+        const isFavorite = formData.get('isFavorite') as string | null;
         
         const songId = new ObjectId(params.id);
 
@@ -63,6 +64,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
         if (lyrics !== null) updateData.lyrics = lyrics;
         if (timedLyrics !== null) updateData.timedLyrics = timedLyrics;
         if (coverArt !== null) updateData.coverArt = coverArt;
+        if (isFavorite !== null) updateData.isFavorite = isFavorite === 'true';
 
         let newAudioFileId = songToUpdate.audioFileId;
 
@@ -106,6 +108,7 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
             lyrics: finalSong?.lyrics,
             timedLyrics: finalSong?.timedLyrics,
             coverArt: finalSong?.coverArt,
+            isFavorite: finalSong?.isFavorite,
             audioSrc: `/api/songs/audio/${(finalSong?.audioFileId || newAudioFileId).toString()}`
         };
         

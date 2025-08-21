@@ -71,6 +71,7 @@ export async function POST(request: Request) {
             lyrics,
             timedLyrics,
             coverArt,
+            isFavorite: false,
             audioFileId: new ObjectId(audioFileId),
         };
 
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
             lyrics,
             timedLyrics,
             coverArt,
+            isFavorite: false,
             audioSrc: `/api/songs/audio/${audioFileId.toString()}`
         }
 

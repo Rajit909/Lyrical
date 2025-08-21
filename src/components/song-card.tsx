@@ -5,11 +5,11 @@ import Image from 'next/image';
 import type { Song } from '@/lib/types';
 import { useMusicPlayer } from '@/context/music-player-provider';
 import { ScrollArea } from './ui/scroll-area';
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useDebouncedCallback } from 'use-debounce';
 import { Button } from './ui/button';
-import { Pencil } from 'lucide-react';
+import { Pencil, Heart } from 'lucide-react';
 import { EditSongSheet } from './edit-song-sheet';
 
 interface SongCardProps {
@@ -25,11 +25,14 @@ export function SongCard({ song }: SongCardProps) {
     isSeeking,
     setIsSeeking,
     seek,
+    toggleFavorite
   } = useMusicPlayer();
   const isCurrentSong = currentSong?.id === song.id;
   
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const activeLyricRef = useRef<HTMLParagraphElement>(null);
+  const [showHeart, setShowHeart] = useState(false);
+  const lastTap = useRef(0);
 
   const lyricsToShow = isCurrentSong ? timedLyrics : [];
   const showLyrics = isCurrentSong && lyricsToShow.length > 0;
@@ -80,24 +83,56 @@ export function SongCard({ song }: SongCardProps) {
     }
   }, [showLyrics, debouncedSeek, setIsSeeking]);
 
+  const handleTap = () => {
+    const now = new Date().getTime();
+    const DOUBLE_TAP_DELAY = 300;
+    if (now - lastTap.current < DOUBLE_TAP_DELAY) {
+      // Double tap
+      handleDoubleTap();
+    } else {
+      // Single tap
+      togglePlay();
+    }
+    lastTap.current = now;
+  };
+
+  const handleDoubleTap = () => {
+    if(!isCurrentSong) return;
+    toggleFavorite(song.id);
+    if (!song.isFavorite) {
+      setShowHeart(true);
+      setTimeout(() => setShowHeart(false), 1000);
+    }
+  };
+
 
   return (
-    <div className="relative h-full w-full">
-      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white" onClick={togglePlay}>
-        
+    <div className="relative h-full w-full" onClick={handleTap}>
+      <div className="absolute inset-0 z-0 bg-transparent" />
+      
+      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
         <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
             <div className={cn(
                 "relative w-full max-w-sm aspect-square shrink-0 rounded-lg shadow-2xl transition-all duration-500",
                 showLyrics ? "w-32 -translate-y-16" : "w-full"
             )}>
-            <Image
-                src={song.coverArt}
-                alt={`${song.title} cover art`}
-                fill
-                className="object-cover rounded-md"
-                data-ai-hint="album cover"
-                priority
-            />
+              <Image
+                  src={song.coverArt}
+                  alt={`${song.title} cover art`}
+                  fill
+                  className="object-cover rounded-md"
+                  data-ai-hint="album cover"
+                  priority
+              />
+              <div className="absolute inset-0 flex items-center justify-center">
+                {(showHeart || song.isFavorite) && (
+                   <Heart className={cn(
+                       "h-24 w-24 text-red-500/80 transition-all",
+                       song.isFavorite && !showHeart ? "opacity-100 scale-100" : "opacity-0 scale-50",
+                       showHeart && "animate-in fade-in-0 zoom-in-75"
+                   )} fill="currentColor" />
+                )}
+              </div>
             </div>
 
             <div className={cn(
@@ -129,6 +164,10 @@ export function SongCard({ song }: SongCardProps) {
       {showLyrics && (
          <div 
           className="absolute inset-0 bg-black/70 backdrop-blur-sm z-20"
+          onClick={(e) => {
+            e.stopPropagation(); // Prevents song pause on lyrics click
+            handleTap();
+          }}
         >
           <ScrollArea 
             className="h-full w-full" 
