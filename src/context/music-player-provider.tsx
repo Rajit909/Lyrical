@@ -203,6 +203,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
             setCurrentSongIndex(targetIndex);
         }
         playSongAtIndex(targetIndex);
+        setIsPlaying(true);
     }
   }, [currentSongIndex, filteredSongs.length, playSongAtIndex]);
 
@@ -260,9 +261,9 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (data.audioFile?.[0]) {
         formData.append('audioFile', data.audioFile[0]);
     }
-    if (data.lyrics) formData.append('lyrics', data.lyrics);
-    if (data.timedLyrics) formData.append('timedLyrics', data.timedLyrics);
-    if (data.coverArt) formData.append('coverArt', data.coverArt);
+    if (data.lyrics !== null && data.lyrics !== undefined) formData.append('lyrics', data.lyrics);
+    if (data.timedLyrics !== null && data.timedLyrics !== undefined) formData.append('timedLyrics', data.timedLyrics);
+    if (data.coverArt !== null && data.coverArt !== undefined) formData.append('coverArt', data.coverArt);
     if (data.isFavorite !== undefined) formData.append('isFavorite', String(data.isFavorite));
 
     const response = await fetch(`/api/songs/${songId}`, {
@@ -512,11 +513,14 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (currentSong) {
       const wasPlaying = isPlayingRef.current;
       if (audio.src !== currentSong.audioSrc) {
-        audio.src = currentSong.audioSrc;
         setProgress(0);
         setDuration(0);
         setCurrentLyricIndex(-1);
-        audio.load();
+        // Only set src if it's different to avoid re-loading the same song
+        if (audio.src !== currentSong.audioSrc) {
+            audio.src = currentSong.audioSrc;
+            audio.load();
+        }
       }
       
       if (wasPlaying) {

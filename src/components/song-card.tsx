@@ -17,14 +17,18 @@ interface SongCardProps {
 
 export function SongCard({ song }: SongCardProps) {
   const {
-    togglePlay,
     currentSong,
     timedLyrics,
     currentLyricIndex,
     isSeeking,
     setIsSeeking,
     seek,
-    toggleFavorite
+    toggleFavorite,
+    progress,
+    duration,
+    isPlaying,
+    play,
+    pause
   } = useMusicPlayer();
   const isCurrentSong = currentSong?.id === song.id;
 
@@ -34,8 +38,18 @@ export function SongCard({ song }: SongCardProps) {
   const lastTap = useRef(0);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
+  const longPressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const longPressIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const wasPlayingRef = useRef(false);
+
   const lyricsToShow = isCurrentSong ? timedLyrics : [];
   const showLyrics = isCurrentSong && lyricsToShow.length > 0;
+
+  const [lyricsVisible, setLyricsVisible] = useState(false);
+
+  const toggleLyrics = () => {
+    setLyricsVisible(prev => !prev);
+  }
 
   useEffect(() => {
     // Auto-scroll to the active lyric
@@ -94,16 +108,59 @@ export function SongCard({ song }: SongCardProps) {
         setTimeout(() => setIsSeeking(false), 2000);
     }, 500); // User has to stop scrolling for 500ms
   }, [setIsSeeking, handleManualSeek]);
+  
+  const handlePressEnd = () => {
+    if (longPressTimeoutRef.current) {
+      clearTimeout(longPressTimeoutRef.current);
+    }
+    if (longPressIntervalRef.current) {
+      clearInterval(longPressIntervalRef.current);
+      if (wasPlayingRef.current) {
+        play();
+      }
+    }
+  };
+
+  const handlePressStart = (event: React.MouseEvent | React.TouchEvent) => {
+    // Prevent context menu on long press
+    event.preventDefault();
+
+    handlePressEnd(); // Clear any existing timers
+
+    longPressTimeoutRef.current = setTimeout(() => {
+      wasPlayingRef.current = isPlaying;
+      pause();
+      longPressIntervalRef.current = setInterval(() => {
+        const newProgress = Math.min(progress + 1, duration);
+        seek(newProgress);
+        if (newProgress >= duration) {
+            handlePressEnd();
+        }
+      }, 100);
+    }, 500); // 500ms for long press
+  };
+
 
   const handleTap = () => {
     const now = new Date().getTime();
     const DOUBLE_TAP_DELAY = 300;
+    
+    if (longPressIntervalRef.current) {
+        return;
+    }
+
     if (now - lastTap.current < DOUBLE_TAP_DELAY) {
-      // Double tap
       handleDoubleTap();
     } else {
-      // Single tap
-      togglePlay();
+      if (!isCurrentSong) {
+        play();
+      } else {
+        if(isPlaying) {
+            pause();
+        } else {
+            play();
+        }
+      }
     }
     lastTap.current = now;
   };
@@ -119,7 +176,16 @@ export function SongCard({ song }: SongCardProps) {
 
 
   return (
-    <div className="relative h-full w-full" onClick={handleTap}>
+    <div 
+        className="relative h-full w-full" 
+        onClick={handleTap}
+        onMouseDown={handlePressStart}
+        onMouseUp={handlePressEnd}
+        onMouseLeave={handlePressEnd}
+        onTouchStart={handlePressStart}
+        onTouchEnd={handlePressEnd}
+        onContextMenu={(e) => e.preventDefault()}
+    >
         <div className="absolute inset-0 z-0">
          <Image
             src={song.coverArt || 'https://placehold.co/800x800.png'}
@@ -131,7 +197,7 @@ export function SongCard({ song }: SongCardProps) {
           />
           <div className={cn(
               "absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent transition-opacity duration-500",
-              showLyrics ? "opacity-0" : "opacity-100"
+              lyricsVisible ? "opacity-0" : "opacity-100"
           )}></div>
       </div>
       
@@ -154,13 +220,12 @@ export function SongCard({ song }: SongCardProps) {
           }} 
           className="absolute top-24 right-4 z-30 p-2"
         >
-          {(showHeart || song.isFavorite) && (
-            <Heart className={cn(
-                "h-8 w-8 text-red-500/80 transition-all",
-                song.isFavorite && !showHeart ? "opacity-100 scale-100" : "opacity-0 scale-50",
-                showHeart && "animate-in fade-in-0 zoom-in-75"
-            )} fill="currentColor" />
+          {song.isFavorite && (
+            <Heart className="h-8 w-8 text-red-500/80" fill="currentColor" />
           )}
+           {showHeart && !song.isFavorite && (
+              <Heart className="h-8 w-8 text-red-500/80 animate-in fade-in-0 zoom-in-75" fill="currentColor" />
+            )}
         </button>
 
         {/* This div is to push the lyrics button to the bottom */}
@@ -172,15 +237,15 @@ export function SongCard({ song }: SongCardProps) {
             className="z-10 text-white/80 hover:text-white"
             onClick={(e) => {
               e.stopPropagation();
-              togglePlay();
+              toggleLyrics();
             }}
           >
-            {showLyrics ? 'Hide Lyrics' : 'Show Lyrics'}
+            {lyricsVisible ? 'Hide Lyrics' : 'Show Lyrics'}
           </Button>
         )}
       </div>
 
-      {showLyrics && (
+      {lyricsVisible && isCurrentSong && (
          <div 
           className="absolute inset-0 bg-black/70 backdrop-blur-sm z-20"
           onClick={(e) => {
