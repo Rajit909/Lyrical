@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -69,6 +69,7 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
     watch,
     setValue,
     formState: { errors },
+    reset,
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -79,6 +80,19 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
       coverArt: song.coverArt
     }
   });
+
+  useEffect(() => {
+    if (open) {
+        reset({
+            title: song.title,
+            artist: song.artist,
+            lyrics: song.lyrics,
+            timedLyrics: song.timedLyrics,
+            coverArt: song.coverArt,
+            audioFile: undefined,
+        });
+    }
+  }, [open, song, reset]);
   
   const audioFile = watch('audioFile');
   const title = watch('title');
