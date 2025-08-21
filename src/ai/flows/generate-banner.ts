@@ -45,8 +45,6 @@ const generateBannerFlow = ai.defineFlow(
       prompt: `Generate a square album cover art for a song titled "${title}" by the artist "${artist}". The style should be vibrant and abstract, evoking a sense of energy and motion.`,
       config: {
         responseModalities: ['TEXT', 'IMAGE'],
-        // Specifying a square aspect ratio for cover art.
-        aspectRatio: '1:1',
       },
     });
 
