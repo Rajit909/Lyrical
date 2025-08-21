@@ -120,57 +120,65 @@ export function SongCard({ song }: SongCardProps) {
 
   return (
     <div className="relative h-full w-full" onClick={handleTap}>
-      <div className="flex flex-col items-center justify-center p-4 h-full pt-20 pb-48 text-white">
-        <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
-            <div className={cn(
-                "relative aspect-square w-full max-w-md shrink-0 rounded-lg shadow-2xl transition-all duration-500 ease-in-out",
-                showLyrics ? "w-32 opacity-0 -translate-y-10" : "w-full opacity-100"
-            )}>
-              <Image
-                  src={song.coverArt || 'https://placehold.co/800x800.png'}
-                  alt={`${song.title} cover art`}
-                  fill
-                  className="object-cover rounded-md"
-                  data-ai-hint="album cover"
-                  priority
-              />
-            </div>
-
-            <div className={cn(
-                "flex flex-col items-center text-center mt-6 transition-opacity duration-500 ease-in-out",
-                 showLyrics ? "opacity-0" : "opacity-100"
-            )}>
-                <div className="flex items-center gap-4">
-                     <EditSongSheet song={song}>
-                        <Button 
-                            variant="ghost" 
-                            size="icon" 
-                            className="text-white/70 hover:text-white"
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <Pencil className="h-5 w-5" />
-                        </Button>
-                    </EditSongSheet>
-                </div>
-            </div>
-        </div>
+        <div className="absolute inset-0 z-0">
+         <Image
+            src={song.coverArt || 'https://placehold.co/800x800.png'}
+            alt={`${song.title} cover art`}
+            fill
+            className="object-cover"
+            data-ai-hint="album cover"
+            priority
+          />
+          <div className={cn(
+              "absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent transition-opacity duration-500",
+              showLyrics ? "opacity-0" : "opacity-100"
+          )}></div>
       </div>
       
-      <div 
-        className="absolute top-24 right-4 z-30"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button onClick={handleDoubleTap} className="p-2">
-            {(showHeart || song.isFavorite) && (
+      <div className="relative z-10 flex h-full flex-col items-center justify-between p-4 pt-24 pb-48 text-white">
+        <EditSongSheet song={song}>
+          <Button 
+              variant="ghost" 
+              size="icon" 
+              className="absolute top-24 left-4 z-30 text-white/70 hover:text-white"
+              onClick={(e) => e.stopPropagation()}
+          >
+              <Pencil className="h-5 w-5" />
+          </Button>
+        </EditSongSheet>
+
+        <button 
+          onClick={(e) => {
+            e.stopPropagation();
+            handleDoubleTap();
+          }} 
+          className="absolute top-24 right-4 z-30 p-2"
+        >
+          {(showHeart || song.isFavorite) && (
             <Heart className={cn(
                 "h-8 w-8 text-red-500/80 transition-all",
                 song.isFavorite && !showHeart ? "opacity-100 scale-100" : "opacity-0 scale-50",
                 showHeart && "animate-in fade-in-0 zoom-in-75"
             )} fill="currentColor" />
-            )}
+          )}
         </button>
-      </div>
 
+        {/* This div is to push the lyrics button to the bottom */}
+        <div></div> 
+        
+        {song.lyrics && (
+           <Button
+            variant="ghost"
+            className="z-10 text-white/80 hover:text-white"
+            onClick={(e) => {
+              e.stopPropagation();
+              togglePlay();
+            }}
+          >
+            {showLyrics ? 'Hide Lyrics' : 'Show Lyrics'}
+          </Button>
+        )}
+      </div>
 
       {showLyrics && (
          <div 
