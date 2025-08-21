@@ -121,7 +121,6 @@ export function SongCard({ song }: SongCardProps) {
 
   return (
     <div className="relative h-full w-full" onClick={handleTap}>
-      
       <div className={cn(
           "absolute top-0 left-0 right-0 z-30 pt-24 pb-8 text-white transition-all duration-500 ease-in-out",
           showLyrics ? "opacity-100 bg-gradient-to-b from-black/80 to-transparent" : "opacity-0 -translate-y-4"
@@ -136,7 +135,7 @@ export function SongCard({ song }: SongCardProps) {
         </div>
       </div>
 
-      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-40 pb-48 text-white">
+      <div className="flex flex-col items-center justify-center p-4 h-full pt-40 pb-48 text-white">
         <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
             <div className={cn(
                 "relative aspect-square w-full max-w-md shrink-0 rounded-lg shadow-2xl transition-all duration-500 ease-in-out",
