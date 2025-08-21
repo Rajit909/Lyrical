@@ -8,7 +8,7 @@ import { ScrollArea } from './ui/scroll-area';
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
-import { Pencil, Heart } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { EditSongSheet } from './edit-song-sheet';
 
 interface SongCardProps {
@@ -143,33 +143,22 @@ export function SongCard({ song }: SongCardProps) {
         onClick={handleTap}
         onContextMenu={(e) => e.preventDefault()}
     >
-        <div className="absolute inset-0 z-0">
-         <Image
-            src={song.coverArt || 'https://placehold.co/800x800.png'}
-            alt={`${song.title} cover art`}
-            fill
-            className="object-cover"
-            data-ai-hint="album cover"
-            priority
-          />
-          <div className={cn(
-              "absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent transition-opacity duration-500",
-              lyricsVisible ? "opacity-0" : "opacity-100"
-          )}></div>
+      <div className="absolute inset-0 z-0">
+        <Image
+          src={song.coverArt || 'https://placehold.co/800x800.png'}
+          alt={`${song.title} cover art`}
+          fill
+          className="object-cover"
+          data-ai-hint="album cover"
+          priority
+        />
+        <div className={cn(
+            "absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent transition-opacity duration-500",
+            lyricsVisible ? "opacity-0" : "opacity-100"
+        )}></div>
       </div>
       
-      <div className="relative z-10 flex h-full flex-col items-center justify-between p-4 pt-24 pb-48 text-white">
-        <EditSongSheet song={song}>
-          <Button 
-              variant="ghost" 
-              size="icon" 
-              className="absolute top-24 left-4 z-30 text-white/70 hover:text-white"
-              onClick={(e) => e.stopPropagation()}
-          >
-              <Pencil className="h-5 w-5" />
-          </Button>
-        </EditSongSheet>
-
+      <div className="relative z-10 flex h-full flex-col items-center justify-end p-4 pt-24 pb-48 text-white">
         <button 
           onClick={handleFavoriteClick} 
           className="absolute top-24 right-4 z-30 p-2"
@@ -184,9 +173,6 @@ export function SongCard({ song }: SongCardProps) {
            )}
         </button>
 
-        {/* This div is to push the lyrics button to the bottom */}
-        <div></div> 
-        
         {song.lyrics && (
            <Button
             variant="ghost"

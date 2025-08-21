@@ -5,7 +5,8 @@ import { useMusicPlayer } from '@/context/music-player-provider';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/lib/formatters';
-import { Mic, StopCircle, Music, Ear, Save, Loader2, Play, Pause } from 'lucide-react';
+import { Mic, StopCircle, Music, Ear, Save, Loader2, Play, Pause, Pencil } from 'lucide-react';
+import { EditSongSheet } from './edit-song-sheet';
 
 export function PlayerControls() {
   const {
@@ -42,9 +43,16 @@ export function PlayerControls() {
     <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-4 text-white">
       <div className="mx-auto max-w-4xl">
         {currentSong && (
-             <div className="mb-2 text-center">
-                <h2 className="text-lg font-bold">{currentSong.title}</h2>
-                <p className="text-sm text-muted-foreground">{currentSong.artist}</p>
+             <div className="mb-2 text-center flex justify-center items-center gap-2">
+                <div>
+                    <h2 className="text-lg font-bold">{currentSong.title}</h2>
+                    <p className="text-sm text-muted-foreground">{currentSong.artist}</p>
+                </div>
+                <EditSongSheet song={currentSong}>
+                    <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <Pencil className="h-4 w-4" />
+                    </Button>
+                </EditSongSheet>
             </div>
         )}
         <div className="flex items-center gap-4">
