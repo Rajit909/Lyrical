@@ -124,10 +124,10 @@ export function SongCard({ song }: SongCardProps) {
                   data-ai-hint="album cover"
                   priority
               />
-              <div className="absolute inset-0 flex items-center justify-center">
+               <div className="absolute inset-0 flex items-start justify-end p-2">
                 {(showHeart || song.isFavorite) && (
                    <Heart className={cn(
-                       "h-24 w-24 text-red-500/80 transition-all",
+                       "h-8 w-8 text-red-500/80 transition-all",
                        song.isFavorite && !showHeart ? "opacity-100 scale-100" : "opacity-0 scale-50",
                        showHeart && "animate-in fade-in-0 zoom-in-75"
                    )} fill="currentColor" />
