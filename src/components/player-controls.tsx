@@ -5,7 +5,7 @@ import { useMusicPlayer } from '@/context/music-player-provider';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/lib/formatters';
-import { Mic, StopCircle, Music, Ear, Save, Loader2 } from 'lucide-react';
+import { Mic, StopCircle, Music, Ear, Save, Loader2, Rewind, FastForward, Play, Pause } from 'lucide-react';
 
 export function PlayerControls() {
   const {
@@ -22,9 +22,14 @@ export function PlayerControls() {
     isPlayingRecording,
     isPlaingOriginal,
     play,
+    pause,
+    isPlaying,
     saveRecording,
     isSavingRecording,
     currentSong,
+    seekBackward,
+    seekForward,
+    togglePlay,
   } = useMusicPlayer();
 
   const handleSliderChange = (value: number[]) => {
@@ -38,7 +43,7 @@ export function PlayerControls() {
   return (
     <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-4 text-white">
       <div className="mx-auto max-w-4xl">
-        {currentSong && !isPracticeMode && (
+        {currentSong && (
              <div className="mb-2 text-center">
                 <h2 className="text-lg font-bold">{currentSong.title}</h2>
                 <p className="text-sm text-muted-foreground">{currentSong.artist}</p>
@@ -60,7 +65,7 @@ export function PlayerControls() {
             <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={togglePracticeMode} disabled={songs.length === 0}>
                 <Mic className={isPracticeMode ? 'text-primary' : ''} />
             </Button>
-            {isPracticeMode && (
+            {isPracticeMode ? (
                 <>
                 <Button variant="ghost" size="icon" className="rounded-full h-16 w-16" onClick={toggleRecording} disabled={!isPracticeMode || isSavingRecording}>
                     {isRecording ? <StopCircle className="text-destructive h-8 w-8" /> : <Mic className="h-8 w-8" />}
@@ -74,6 +79,18 @@ export function PlayerControls() {
                 <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={saveRecording} disabled={!recordedAudioUrl || isRecording || isSavingRecording}>
                     {isSavingRecording ? <Loader2 className="animate-spin" /> : <Save />}
                 </Button>
+                </>
+            ) : (
+                <>
+                    <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={seekBackward} disabled={songs.length === 0}>
+                        <Rewind />
+                    </Button>
+                     <Button variant="ghost" size="icon" className="rounded-full h-16 w-16" onClick={togglePlay} disabled={songs.length === 0}>
+                        {isPlaying ? <Pause className="h-8 w-8" /> : <Play className="h-8 w-8" />}
+                    </Button>
+                    <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={seekForward} disabled={songs.length === 0}>
+                        <FastForward />
+                    </Button>
                 </>
             )}
         </div>

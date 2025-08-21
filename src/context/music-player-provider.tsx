@@ -49,6 +49,8 @@ interface MusicPlayerContextType {
   pause: () => void;
   togglePlay: () => void;
   seek: (time: number) => void;
+  seekForward: () => void;
+  seekBackward: () => void;
   addSong: (songData: AddSongData) => Promise<void>;
   updateSong: (songId: string, songData: UpdateSongData) => Promise<void>;
   toggleFavorite: (songId: string) => Promise<void>;
@@ -231,6 +233,20 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   
+  const seekForward = useCallback(() => {
+    if (audioRef.current) {
+      const newTime = Math.min(audioRef.current.currentTime + 10, duration);
+      seek(newTime);
+    }
+  }, [duration, seek]);
+
+  const seekBackward = useCallback(() => {
+    if (audioRef.current) {
+      const newTime = Math.max(audioRef.current.currentTime - 10, 0);
+      seek(newTime);
+    }
+  }, [seek]);
+
   const addSong = useCallback(async (data: AddSongData) => {
     const formData = new FormData();
     formData.append('title', data.title);
@@ -586,6 +602,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     pause,
     togglePlay,
     seek,
+    seekForward,
+    seekBackward,
     addSong,
     updateSong,
     toggleFavorite,
