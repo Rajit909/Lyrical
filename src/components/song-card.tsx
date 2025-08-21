@@ -27,7 +27,6 @@ export function SongCard({ song }: SongCardProps) {
     isPlaying,
     play,
     togglePlay,
-    seekForward,
   } = useMusicPlayer();
   const isCurrentSong = currentSong?.id === song.id;
 
@@ -121,8 +120,11 @@ export function SongCard({ song }: SongCardProps) {
   };
 
   const handleDoubleTap = () => {
-    if(!isCurrentSong) return;
-    seekForward(10);
+    toggleFavorite(song.id);
+    if (!song.isFavorite) {
+      setShowHeart(true);
+      setTimeout(() => setShowHeart(false), 1000);
+    }
   };
   
   const handleFavoriteClick = (e: React.MouseEvent) => {
