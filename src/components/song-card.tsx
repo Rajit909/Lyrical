@@ -7,7 +7,6 @@ import { useMusicPlayer } from '@/context/music-player-provider';
 import { ScrollArea } from './ui/scroll-area';
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
-import { useDebouncedCallback } from 'use-debounce';
 import { Button } from './ui/button';
 import { Pencil, Heart } from 'lucide-react';
 import { EditSongSheet } from './edit-song-sheet';
@@ -33,11 +32,14 @@ export function SongCard({ song }: SongCardProps) {
   const activeLyricRef = useRef<HTMLParagraphElement>(null);
   const [showHeart, setShowHeart] = useState(false);
   const lastTap = useRef(0);
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
 
   const lyricsToShow = isCurrentSong ? timedLyrics : [];
   const showLyrics = isCurrentSong && lyricsToShow.length > 0;
 
   useEffect(() => {
+    // Auto-scroll to the active lyric
     if (showLyrics && activeLyricRef.current && !isSeeking) {
       activeLyricRef.current.scrollIntoView({
         behavior: 'smooth',
@@ -46,23 +48,15 @@ export function SongCard({ song }: SongCardProps) {
     }
   }, [currentLyricIndex, showLyrics, isSeeking]);
 
-  const debouncedSeek = useDebouncedCallback((time: number) => {
-    seek(time);
-    // After seeking, allow auto-scroll to resume after a delay
-    setTimeout(() => setIsSeeking(false), 2000); 
-  }, 200);
-
-  const handleLyricsScroll = useCallback(() => {
+  const handleManualSeek = useCallback(() => {
     if (!scrollAreaRef.current || !showLyrics) return;
-
-    setIsSeeking(true);
 
     const viewport = scrollAreaRef.current;
     const lyricElements = viewport.querySelectorAll('[data-lyric-time]') as NodeListOf<HTMLParagraphElement>;
     if (lyricElements.length === 0) return;
 
+    // Find the lyric closest to the center of the viewport
     const viewportCenter = viewport.scrollTop + viewport.clientHeight / 2;
-
     let closestLyric: { element: HTMLParagraphElement, time: number, distance: number } | null = null;
 
     lyricElements.forEach(elem => {
@@ -79,9 +73,28 @@ export function SongCard({ song }: SongCardProps) {
     });
 
     if (closestLyric) {
-        debouncedSeek(closestLyric.time);
+        seek(closestLyric.time);
     }
-  }, [showLyrics, debouncedSeek, setIsSeeking]);
+  }, [showLyrics, seek]);
+
+
+  const handleLyricsScroll = useCallback(() => {
+    // When user starts scrolling, set isSeeking to true
+    setIsSeeking(true);
+    
+    // If there's an existing timeout, clear it
+    if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+    }
+
+    // Set a new timeout. If the user doesn't scroll for 500ms,
+    // we assume they've stopped and we can perform the seek.
+    scrollTimeoutRef.current = setTimeout(() => {
+        handleManualSeek();
+        // After seeking, allow auto-scroll to resume after a delay
+        setTimeout(() => setIsSeeking(false), 2000); 
+    }, 500); // User has to stop scrolling for 500ms
+  }, [setIsSeeking, handleManualSeek]);
 
   const handleTap = () => {
     const now = new Date().getTime();
@@ -110,7 +123,7 @@ export function SongCard({ song }: SongCardProps) {
     <div className="relative h-full w-full" onClick={handleTap}>
       
       <div className={cn(
-          "absolute top-0 left-0 right-0 z-30 pt-24 pb-8 text-white bg-gradient-to-b from-black/80 to-transparent transition-all duration-300",
+          "absolute top-0 left-0 right-0 z-30 pt-24 pb-8 text-white bg-gradient-to-b from-black/80 to-transparent transition-all duration-500 ease-in-out",
           showLyrics ? "opacity-100" : "opacity-0 -translate-y-4"
         )}>
         <div className="flex flex-col items-center text-center">
@@ -123,11 +136,11 @@ export function SongCard({ song }: SongCardProps) {
         </div>
       </div>
 
-      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
+      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-40 pb-48 text-white">
         <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
             <div className={cn(
-                "relative aspect-square w-full max-w-md shrink-0 rounded-lg shadow-2xl transition-all duration-500",
-                showLyrics && "w-32 opacity-0"
+                "relative aspect-square w-full max-w-md shrink-0 rounded-lg shadow-2xl transition-all duration-500 ease-in-out",
+                showLyrics ? "w-24 opacity-0 -translate-y-10" : "w-full"
             )}>
               <Image
                   src={song.coverArt || 'https://placehold.co/800x800.png'}
@@ -140,27 +153,21 @@ export function SongCard({ song }: SongCardProps) {
             </div>
 
             <div className={cn(
-                "flex flex-col items-center text-center mt-6 transition-opacity duration-500 w-full",
-                showLyrics && "opacity-0"
+                "flex flex-col items-center text-center mt-6 transition-opacity duration-500 ease-in-out w-full absolute top-full",
+                 showLyrics ? "opacity-0" : "opacity-100"
             )}>
                 <div className="flex items-center gap-4">
-                    <h2 className="text-3xl font-bold md:text-4xl font-headline">
-                        {song.title}
-                    </h2>
                     <EditSongSheet song={song}>
                         <Button 
                             variant="ghost" 
                             size="icon" 
-                            className="text-white/70 hover:text-white"
+                            className="text-white/70 hover:text-white absolute -top-16 right-0"
                             onClick={(e) => e.stopPropagation()}
                         >
                             <Pencil className="h-5 w-5" />
                         </Button>
                     </EditSongSheet>
                 </div>
-                <p className="text-lg text-muted-foreground md:text-xl">
-                    {song.artist}
-                </p>
             </div>
         </div>
       </div>
@@ -185,7 +192,7 @@ export function SongCard({ song }: SongCardProps) {
          <div 
           className="absolute inset-0 bg-black/70 backdrop-blur-sm z-20"
           onClick={(e) => {
-            e.stopPropagation(); // Prevents song pause on lyrics click
+            e.stopPropagation(); 
             handleTap();
           }}
         >
@@ -194,7 +201,7 @@ export function SongCard({ song }: SongCardProps) {
             onScroll={handleLyricsScroll}
             ref={scrollAreaRef}
           >
-              <div className="container mx-auto flex min-h-[calc(100%+1px)] flex-col justify-start pt-[33vh] pb-24">
+              <div className="container mx-auto flex min-h-[calc(100%+1px)] flex-col justify-start pt-[40vh] pb-48">
                 {lyricsToShow.map((lyric, index) => (
                   <p
                     key={index}
