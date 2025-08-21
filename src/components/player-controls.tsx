@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMusicPlayer } from '@/context/music-player-provider';
@@ -23,6 +24,7 @@ export function PlayerControls() {
     play,
     saveRecording,
     isSavingRecording,
+    currentSong,
   } = useMusicPlayer();
 
   const handleSliderChange = (value: number[]) => {
@@ -36,6 +38,12 @@ export function PlayerControls() {
   return (
     <div className="absolute bottom-0 left-0 right-0 z-20 bg-gradient-to-t from-black/80 to-transparent p-4 text-white">
       <div className="mx-auto max-w-4xl">
+        {currentSong && !isPracticeMode && (
+             <div className="mb-2 text-center">
+                <h2 className="text-lg font-bold">{currentSong.title}</h2>
+                <p className="text-sm text-muted-foreground">{currentSong.artist}</p>
+            </div>
+        )}
         <div className="flex items-center gap-4">
           <span className="w-12 text-xs text-muted-foreground">{formatTime(progress)}</span>
           <Slider
