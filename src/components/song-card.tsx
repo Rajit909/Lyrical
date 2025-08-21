@@ -108,13 +108,26 @@ export function SongCard({ song }: SongCardProps) {
 
   return (
     <div className="relative h-full w-full" onClick={handleTap}>
-      <div className="absolute inset-0 z-0" />
       
+      <div className={cn(
+          "absolute top-0 left-0 right-0 z-30 pt-24 pb-8 text-white bg-gradient-to-b from-black/80 to-transparent transition-all duration-300",
+          showLyrics ? "opacity-100" : "opacity-0 -translate-y-4"
+        )}>
+        <div className="flex flex-col items-center text-center">
+            <h2 className="text-2xl font-bold font-headline">
+                {song.title}
+            </h2>
+            <p className="text-md text-muted-foreground">
+                {song.artist}
+            </p>
+        </div>
+      </div>
+
       <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
         <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
             <div className={cn(
-                "relative aspect-square shrink-0 rounded-lg shadow-2xl transition-all duration-500",
-                showLyrics ? "w-48 -translate-y-16" : "w-full max-w-md"
+                "relative aspect-square w-full max-w-md shrink-0 rounded-lg shadow-2xl transition-all duration-500",
+                showLyrics && "w-32 opacity-0"
             )}>
               <Image
                   src={song.coverArt || 'https://placehold.co/800x800.png'}
