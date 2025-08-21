@@ -5,7 +5,7 @@ import { useMusicPlayer } from '@/context/music-player-provider';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
 import { formatTime } from '@/lib/formatters';
-import { Mic, StopCircle, Music, Ear, Save, Loader2, Rewind, FastForward, Play, Pause } from 'lucide-react';
+import { Mic, StopCircle, Music, Ear, Save, Loader2, Play, Pause } from 'lucide-react';
 
 export function PlayerControls() {
   const {
@@ -27,8 +27,6 @@ export function PlayerControls() {
     saveRecording,
     isSavingRecording,
     currentSong,
-    seekBackward,
-    seekForward,
     togglePlay,
   } = useMusicPlayer();
 
@@ -82,14 +80,8 @@ export function PlayerControls() {
                 </>
             ) : (
                 <>
-                    <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={seekBackward} disabled={songs.length === 0}>
-                        <Rewind />
-                    </Button>
                      <Button variant="ghost" size="icon" className="rounded-full h-16 w-16" onClick={togglePlay} disabled={songs.length === 0}>
                         {isPlaying ? <Pause className="h-8 w-8" /> : <Play className="h-8 w-8" />}
-                    </Button>
-                    <Button variant="ghost" size="icon" className="rounded-full h-12 w-12" onClick={seekForward} disabled={songs.length === 0}>
-                        <FastForward />
                     </Button>
                 </>
             )}
