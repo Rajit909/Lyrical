@@ -16,10 +16,10 @@ interface SongCardProps {
 }
 
 export function SongCard({ song }: SongCardProps) {
-  const { 
-    togglePlay, 
-    currentSong, 
-    timedLyrics, 
+  const {
+    togglePlay,
+    currentSong,
+    timedLyrics,
     currentLyricIndex,
     isSeeking,
     setIsSeeking,
@@ -27,13 +27,12 @@ export function SongCard({ song }: SongCardProps) {
     toggleFavorite
   } = useMusicPlayer();
   const isCurrentSong = currentSong?.id === song.id;
-  
+
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const activeLyricRef = useRef<HTMLParagraphElement>(null);
   const [showHeart, setShowHeart] = useState(false);
   const lastTap = useRef(0);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
 
   const lyricsToShow = isCurrentSong ? timedLyrics : [];
   const showLyrics = isCurrentSong && lyricsToShow.length > 0;
@@ -92,7 +91,7 @@ export function SongCard({ song }: SongCardProps) {
     scrollTimeoutRef.current = setTimeout(() => {
         handleManualSeek();
         // After seeking, allow auto-scroll to resume after a delay
-        setTimeout(() => setIsSeeking(false), 2000); 
+        setTimeout(() => setIsSeeking(false), 2000);
     }, 500); // User has to stop scrolling for 500ms
   }, [setIsSeeking, handleManualSeek]);
 
@@ -191,7 +190,7 @@ export function SongCard({ song }: SongCardProps) {
          <div 
           className="absolute inset-0 bg-black/70 backdrop-blur-sm z-20"
           onClick={(e) => {
-            e.stopPropagation(); 
+            e.stopPropagation();
             handleTap();
           }}
         >
