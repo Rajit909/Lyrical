@@ -108,16 +108,16 @@ export function SongCard({ song }: SongCardProps) {
 
   return (
     <div className="relative h-full w-full" onClick={handleTap}>
-      <div className="absolute inset-0 z-0 bg-transparent" />
+      <div className="absolute inset-0 z-0" />
       
       <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
         <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
             <div className={cn(
-                "relative w-full max-w-sm aspect-square shrink-0 rounded-lg shadow-2xl transition-all duration-500",
-                showLyrics ? "w-32 -translate-y-16" : "w-full"
+                "relative w-full max-w-md aspect-square shrink-0 rounded-lg shadow-2xl transition-all duration-500",
+                showLyrics ? "w-40 -translate-y-16" : "w-full"
             )}>
               <Image
-                  src={song.coverArt}
+                  src={song.coverArt || 'https://placehold.co/800x800.png'}
                   alt={`${song.title} cover art`}
                   fill
                   className="object-cover rounded-md"
