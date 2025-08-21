@@ -24,11 +24,10 @@ export function SongCard({ song }: SongCardProps) {
     setIsSeeking,
     seek,
     toggleFavorite,
-    progress,
-    duration,
     isPlaying,
     play,
-    pause
+    togglePlay,
+    seekForward,
   } = useMusicPlayer();
   const isCurrentSong = currentSong?.id === song.id;
 
@@ -37,10 +36,6 @@ export function SongCard({ song }: SongCardProps) {
   const [showHeart, setShowHeart] = useState(false);
   const lastTap = useRef(0);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  const longPressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const longPressIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const wasPlayingRef = useRef(false);
 
   const lyricsToShow = isCurrentSong ? timedLyrics : [];
   const showLyrics = isCurrentSong && lyricsToShow.length > 0;
@@ -108,50 +103,11 @@ export function SongCard({ song }: SongCardProps) {
         setTimeout(() => setIsSeeking(false), 2000);
     }, 500); // User has to stop scrolling for 500ms
   }, [setIsSeeking, handleManualSeek]);
-  
-  const handlePressEnd = () => {
-    if (longPressTimeoutRef.current) {
-      clearTimeout(longPressTimeoutRef.current);
-      longPressTimeoutRef.current = null;
-    }
-    if (longPressIntervalRef.current) {
-      clearInterval(longPressIntervalRef.current);
-      longPressIntervalRef.current = null;
-      if (wasPlayingRef.current) {
-        play();
-      }
-    }
-  };
-
-  const handlePressStart = (event: React.MouseEvent | React.TouchEvent) => {
-    // Prevent context menu on long press and text selection
-    event.preventDefault();
-
-    handlePressEnd(); // Clear any existing timers
-
-    longPressTimeoutRef.current = setTimeout(() => {
-      if (!isCurrentSong) return;
-      wasPlayingRef.current = isPlaying;
-      if(isPlaying) pause();
-      longPressIntervalRef.current = setInterval(() => {
-        const newProgress = Math.min(progress + 1, duration);
-        seek(newProgress);
-        if (newProgress >= duration) {
-            handlePressEnd();
-        }
-      }, 100);
-    }, 500); // 500ms for long press
-  };
-
 
   const handleTap = () => {
     const now = new Date().getTime();
     const DOUBLE_TAP_DELAY = 300;
     
-    if (longPressIntervalRef.current) {
-        return;
-    }
-
     if (now - lastTap.current < DOUBLE_TAP_DELAY) {
       handleDoubleTap();
     } else {
@@ -166,6 +122,11 @@ export function SongCard({ song }: SongCardProps) {
 
   const handleDoubleTap = () => {
     if(!isCurrentSong) return;
+    seekForward(10);
+  };
+  
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent tap event on the card itself
     toggleFavorite(song.id);
     if (!song.isFavorite) {
       setShowHeart(true);
@@ -178,11 +139,6 @@ export function SongCard({ song }: SongCardProps) {
     <div 
         className="relative h-full w-full select-none" 
         onClick={handleTap}
-        onMouseDown={handlePressStart}
-        onMouseUp={handlePressEnd}
-        onMouseLeave={handlePressEnd}
-        onTouchStart={handlePressStart}
-        onTouchEnd={handlePressEnd}
         onContextMenu={(e) => e.preventDefault()}
     >
         <div className="absolute inset-0 z-0">
@@ -213,18 +169,17 @@ export function SongCard({ song }: SongCardProps) {
         </EditSongSheet>
 
         <button 
-          onClick={(e) => {
-            e.stopPropagation();
-            handleDoubleTap();
-          }} 
+          onClick={handleFavoriteClick} 
           className="absolute top-24 right-4 z-30 p-2"
         >
-          {song.isFavorite && (
+          {song.isFavorite ? (
             <Heart className="h-8 w-8 text-red-500/80" fill="currentColor" />
+          ) : (
+             showHeart && <Heart className="h-8 w-8 text-red-500/80 animate-in fade-in-0 zoom-in-75" fill="currentColor" />
           )}
-           {showHeart && !song.isFavorite && (
-              <Heart className="h-8 w-8 text-red-500/80 animate-in fade-in-0 zoom-in-75" fill="currentColor" />
-            )}
+           {!song.isFavorite && !showHeart && (
+             <Heart className="h-8 w-8 text-white/70" />
+           )}
         </button>
 
         {/* This div is to push the lyrics button to the bottom */}
