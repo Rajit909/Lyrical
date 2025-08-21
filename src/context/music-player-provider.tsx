@@ -45,7 +45,7 @@ interface MusicPlayerContextType {
   audioRef: React.RefObject<HTMLAudioElement>;
   carouselApi: any;
   setCarouselApi: (api: any) => void;
-  play: (index?: number) => void;
+  play: (songIdOrIndex?: string | number) => void;
   pause: () => void;
   togglePlay: () => void;
   seek: (time: number) => void;
@@ -196,16 +196,28 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   }, [filteredSongs]);
 
 
-  const play = useCallback((index?: number) => {
-    const targetIndex = index ?? currentSongIndex ?? 0;
-    if (targetIndex !== null && filteredSongs.length > 0) {
-        if(currentSongIndex !== targetIndex) {
-            setCurrentSongIndex(targetIndex);
-        }
-        playSongAtIndex(targetIndex);
-        setIsPlaying(true);
+  const play = useCallback((songIdOrIndex?: string | number) => {
+    let targetIndex: number | undefined;
+
+    if (typeof songIdOrIndex === 'string') {
+        targetIndex = filteredSongs.findIndex(s => s.id === songIdOrIndex);
+    } else if (typeof songIdOrIndex === 'number') {
+        targetIndex = songIdOrIndex;
+    } else {
+        targetIndex = currentSongIndex ?? 0;
     }
-  }, [currentSongIndex, filteredSongs.length, playSongAtIndex]);
+
+    if (targetIndex !== undefined && targetIndex !== -1 && targetIndex < filteredSongs.length) {
+      if (currentSongIndex !== targetIndex) {
+        setCurrentSongIndex(targetIndex);
+        if(carouselApi?.selectedScrollSnap() !== targetIndex) {
+            carouselApi?.scrollTo(targetIndex);
+        }
+      }
+      setIsPlaying(true); // Optimistically set playing state
+      playSongAtIndex(targetIndex);
+    }
+  }, [currentSongIndex, filteredSongs, playSongAtIndex, carouselApi]);
 
 
   const pause = useCallback(() => {
@@ -220,7 +232,6 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (isPlayingRef.current) {
       pause();
     } else {
-      setIsPlaying(true); // Optimistically set to playing
       play();
     }
   }, [play, pause, filteredSongs.length]);

@@ -112,9 +112,11 @@ export function SongCard({ song }: SongCardProps) {
   const handlePressEnd = () => {
     if (longPressTimeoutRef.current) {
       clearTimeout(longPressTimeoutRef.current);
+      longPressTimeoutRef.current = null;
     }
     if (longPressIntervalRef.current) {
       clearInterval(longPressIntervalRef.current);
+      longPressIntervalRef.current = null;
       if (wasPlayingRef.current) {
         play();
       }
@@ -122,14 +124,15 @@ export function SongCard({ song }: SongCardProps) {
   };
 
   const handlePressStart = (event: React.MouseEvent | React.TouchEvent) => {
-    // Prevent context menu on long press
+    // Prevent context menu on long press and text selection
     event.preventDefault();
 
     handlePressEnd(); // Clear any existing timers
 
     longPressTimeoutRef.current = setTimeout(() => {
+      if (!isCurrentSong) return;
       wasPlayingRef.current = isPlaying;
-      pause();
+      if(isPlaying) pause();
       longPressIntervalRef.current = setInterval(() => {
         const newProgress = Math.min(progress + 1, duration);
         seek(newProgress);
@@ -152,15 +155,11 @@ export function SongCard({ song }: SongCardProps) {
     if (now - lastTap.current < DOUBLE_TAP_DELAY) {
       handleDoubleTap();
     } else {
-      if (!isCurrentSong) {
-        play();
-      } else {
-        if(isPlaying) {
-            pause();
+       if (isCurrentSong) {
+          togglePlay();
         } else {
-            play();
+          play(song.id);
         }
-      }
     }
     lastTap.current = now;
   };
@@ -177,7 +176,7 @@ export function SongCard({ song }: SongCardProps) {
 
   return (
     <div 
-        className="relative h-full w-full" 
+        className="relative h-full w-full select-none" 
         onClick={handleTap}
         onMouseDown={handlePressStart}
         onMouseUp={handlePressEnd}
