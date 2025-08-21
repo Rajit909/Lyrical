@@ -1,3 +1,4 @@
+
 'use client';
 
 import Image from 'next/image';
@@ -81,9 +82,8 @@ export function SongCard({ song }: SongCardProps) {
 
 
   return (
-    <div className="relative h-full w-full" onClick={togglePlay}>
-      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
-        <div className="absolute inset-0 bg-black/50" />
+    <div className="relative h-full w-full">
+      <div className="absolute inset-0 flex flex-col items-center justify-center p-4 pt-24 pb-48 text-white" onClick={togglePlay}>
         
         <div className="relative z-10 flex flex-col items-center justify-center text-center w-full">
             <div className={cn(
@@ -129,7 +129,6 @@ export function SongCard({ song }: SongCardProps) {
       {showLyrics && (
          <div 
           className="absolute inset-0 bg-black/70 backdrop-blur-sm z-20"
-          onClick={e => e.stopPropagation()}
         >
           <ScrollArea 
             className="h-full w-full" 
