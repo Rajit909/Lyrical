@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, type ReactNode } from 'react';
@@ -179,7 +180,14 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
             title: 'Song Added!',
             description: `${data.title} by ${data.artist} has been added to your library.`,
         });
-        reset();
+        reset({
+          title: '',
+          artist: '',
+          lyrics: '',
+          timedLyrics: '',
+          coverArt: 'https://placehold.co/800x800.png',
+          audioFile: undefined
+        });
         setOpen(false);
     } catch (error) {
         console.error("Failed to add song:", error);
@@ -196,7 +204,19 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
   const isAiBusy = isGeneratingLyrics || isSyncing || isGeneratingBanner || isSaving;
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={(isOpen) => {
+      setOpen(isOpen);
+      if (!isOpen) {
+        reset({
+          title: '',
+          artist: '',
+          lyrics: '',
+          timedLyrics: '',
+          coverArt: 'https://placehold.co/800x800.png',
+          audioFile: undefined
+        });
+      }
+    }}>
       <SheetTrigger asChild>{children}</SheetTrigger>
       <SheetContent className="flex flex-col gap-0 p-0">
         <SheetHeader className="p-6">
