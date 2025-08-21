@@ -32,8 +32,8 @@ import type { Song } from '@/lib/types';
 const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg'];
 
 const formSchema = z.object({
-  title: z.string().optional(),
-  artist: z.string().optional(),
+  title: z.string().min(1, 'Title is required'),
+  artist: z.string().min(1, 'Artist is required'),
   // Audio file is optional on edit
   audioFile: z
     .custom<FileList>()
@@ -72,13 +72,6 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
     reset,
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      title: song.title,
-      artist: song.artist,
-      lyrics: song.lyrics,
-      timedLyrics: song.timedLyrics,
-      coverArt: song.coverArt
-    }
   });
 
   useEffect(() => {
@@ -100,15 +93,32 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
   const lyrics = watch('lyrics');
   const coverArt = watch('coverArt');
   
-  const handleGenerateLyrics = async () => {
-    if (!audioFile?.[0] && !song.audioSrc) {
-       toast({
-         title: 'Audio Required',
-         description: 'Please upload an audio file to generate lyrics.',
-         variant: 'destructive',
-       });
-       return;
+  const getAudioDataUri = async (): Promise<string | null> => {
+    if (audioFile?.[0]) {
+      return fileToDataUri(audioFile[0]);
     }
+    if (song.audioSrc) {
+      try {
+        const response = await fetch(song.audioSrc);
+        if (!response.ok) throw new Error('Failed to fetch existing audio');
+        const blob = await response.blob();
+        // The AI flow needs a file with a valid name/type to infer mimetype
+        const file = new File([blob], `existing-audio.${blob.type.split('/')[1] || 'mp3'}`, { type: blob.type });
+        return fileToDataUri(file);
+      } catch (error) {
+        console.error("Error fetching or converting existing audio:", error);
+        toast({
+          title: 'Audio Error',
+          description: 'Could not load existing audio for AI generation.',
+          variant: 'destructive',
+        });
+        return null;
+      }
+    }
+    return null;
+  };
+  
+  const handleGenerateLyrics = async () => {
     if (!title) {
        toast({
          title: 'Title Required',
@@ -117,16 +127,17 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
        });
        return;
     }
-
+    
     setIsGeneratingLyrics(true);
     try {
-      let audioDataUri: string;
-      if (audioFile?.[0]) {
-        audioDataUri = await fileToDataUri(audioFile[0]);
-      } else {
-        const response = await fetch(song.audioSrc);
-        const blob = await response.blob();
-        audioDataUri = await fileToDataUri(new File([blob], "temp"));
+      const audioDataUri = await getAudioDataUri();
+      if (!audioDataUri) {
+         toast({
+           title: 'Audio Required',
+           description: 'Please provide an audio file to generate lyrics.',
+           variant: 'destructive',
+         });
+         return;
       }
 
       const result = await generateStarterLyrics({ title, audioDataUri });
@@ -134,7 +145,7 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
       toast({ title: 'Lyrics Generated!' });
     } catch (error) {
       console.error('Error generating lyrics:', error);
-      toast({ title: 'Generation Failed', variant: 'destructive' });
+      toast({ title: 'Generation Failed', variant: 'destructive', description: 'Could not generate lyrics. Please try again.' });
     } finally {
       setIsGeneratingLyrics(false);
     }
@@ -157,17 +168,17 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
       toast({ title: 'Banner Generated!' });
     } catch (error) {
       console.error('Error generating banner:', error);
-      toast({ title: 'Generation Failed', variant: 'destructive' });
+      toast({ title: 'Generation Failed', variant: 'destructive', description: 'Could not generate the banner. Please try again.' });
     } finally {
       setIsGeneratingBanner(false);
     }
   };
 
   const handleSyncLyrics = async () => {
-    if ((!audioFile?.[0] && !song.audioSrc) || !lyrics) {
+    if (!lyrics) {
       toast({
         title: 'Missing Information',
-        description: 'Please provide audio and lyrics to sync.',
+        description: 'Please provide lyrics to sync.',
         variant: 'destructive',
       });
       return;
@@ -175,13 +186,14 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
 
     setIsSyncing(true);
     try {
-      let audioDataUri: string;
-      if (audioFile?.[0]) {
-        audioDataUri = await fileToDataUri(audioFile[0]);
-      } else {
-        const response = await fetch(song.audioSrc);
-        const blob = await response.blob();
-        audioDataUri = await fileToDataUri(new File([blob], "temp"));
+      const audioDataUri = await getAudioDataUri();
+      if (!audioDataUri) {
+        toast({
+            title: 'Audio Required',
+            description: 'Please provide an audio file to sync lyrics.',
+            variant: 'destructive'
+        });
+        return;
       }
       
       const result = await generateTimedLyrics({ lyrics, audioDataUri });
@@ -189,7 +201,7 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
       toast({ title: 'Lyrics Synced!' });
     } catch (error) {
       console.error('Error syncing lyrics:', error);
-      toast({ title: 'Sync Failed', variant: 'destructive' });
+      toast({ title: 'Sync Failed', variant: 'destructive', description: 'Could not sync the lyrics. Please try again.' });
     } finally {
       setIsSyncing(false);
     }
@@ -198,7 +210,11 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
   const onSubmit = async (data: FormValues) => {
     setIsSaving(true);
     try {
-        await updateSong(song.id, data);
+        await updateSong(song.id, {
+            ...data,
+            title: data.title || song.title,
+            artist: data.artist || song.artist,
+        });
         toast({ title: 'Song Updated!' });
         setOpen(false);
     } catch (error) {
@@ -255,7 +271,7 @@ export function EditSongSheet({ song, children }: { song: Song, children: ReactN
               {errors.coverArt && <p className="text-sm text-destructive">{errors.coverArt.message}</p>}
               {coverArt && (
                 <div className="mt-2 relative aspect-square w-full max-w-sm mx-auto rounded-md overflow-hidden">
-                    <Image src={coverArt} alt="Cover art preview" layout="fill" objectFit="cover" />
+                    <Image src={coverArt} alt="Cover art preview" fill objectFit="cover" />
                 </div>
               )}
             </div>
