@@ -29,7 +29,7 @@ import { Sparkles, Loader2, Timer, Image as ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import { AddSongData } from '@/lib/types';
 
-const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg'];
+const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/webm'];
 
 const formSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -43,7 +43,7 @@ const formSchema = z.object({
     )
     .refine(
       (files) => ACCEPTED_AUDIO_TYPES.includes(files?.[0]?.type),
-      'Only .mp3, .wav and .ogg formats are supported.'
+      'Only .mp3, .wav, .ogg, and .webm formats are supported.'
     ),
   lyrics: z.string().optional(),
   timedLyrics: z.string().optional(),
@@ -295,7 +295,7 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
         </ScrollArea>
         <SheetFooter className="p-6 bg-background/95 border-t">
           <Button type="submit" form="add-song-form" className="w-full bg-primary hover:bg-primary/90" disabled={isAiBusy}>
-            {isAiBusy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Save Song
           </Button>
         </SheetFooter>

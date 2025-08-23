@@ -29,7 +29,7 @@ import { Sparkles, Loader2, Timer, Image as ImageIcon } from 'lucide-react';
 import Image from 'next/image';
 import type { Song } from '@/lib/types';
 
-const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg'];
+const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg', 'audio/webm'];
 
 const formSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -44,7 +44,7 @@ const formSchema = z.object({
     )
     .refine(
       (files) => !files?.[0] || ACCEPTED_AUDIO_TYPES.includes(files?.[0]?.type),
-      'Only .mp3, .wav and .ogg formats are supported.'
+      'Only .mp3, .wav, .ogg, and .webm formats are supported.'
     )
     .optional(),
   lyrics: z.string().optional(),

@@ -15,6 +15,7 @@ import type { Song, TimedLyric, AddSongData } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { parseLRC } from '@/lib/utils';
 
+
 type UpdateSongData = {
     title?: string;
     artist?: string;
@@ -58,6 +59,7 @@ interface MusicPlayerContextType {
   isPlaingOriginal: boolean;
   saveRecording: () => Promise<void>;
   isSavingRecording: boolean;
+  isCompressing: boolean;
 }
 
 const MusicPlayerContext = createContext<MusicPlayerContextType | undefined>(undefined);
@@ -83,6 +85,7 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
   const [isPlayingRecording, setIsPlayingRecording] = useState(false);
   const recordingAudioRef = useRef<HTMLAudioElement>(null);
   const [isSavingRecording, setIsSavingRecording] = useState(false);
+  const [isCompressing, setIsCompressing] = useState(false);
 
 
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -239,13 +242,12 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     formData.append('title', data.title);
     formData.append('artist', data.artist);
     
-    // Handle both FileList and File[]
-    const audioFile = Array.isArray(data.audioFile) ? data.audioFile[0] : data.audioFile.item(0);
-    if (audioFile) {
-        formData.append('audioFile', audioFile);
-    } else {
+    let audioFile = Array.isArray(data.audioFile) ? data.audioFile[0] : data.audioFile.item(0);
+    if (!audioFile) {
         throw new Error('No audio file provided');
     }
+
+    formData.append('audioFile', audioFile);
 
     formData.append('lyrics', data.lyrics || '');
     formData.append('timedLyrics', data.timedLyrics || '');
@@ -269,7 +271,8 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     if (data.title) formData.append('title', data.title);
     if (data.artist) formData.append('artist', data.artist);
     if (data.audioFile?.[0]) {
-        formData.append('audioFile', data.audioFile[0]);
+        let audioFile = data.audioFile[0];
+        formData.append('audioFile', audioFile);
     }
     if (data.lyrics !== null && data.lyrics !== undefined) formData.append('lyrics', data.lyrics);
     if (data.timedLyrics !== null && data.timedLyrics !== undefined) formData.append('timedLyrics', data.timedLyrics);
@@ -615,9 +618,10 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     recordedAudioUrl,
     playRecording,
     isPlayingRecording,
-    isPlaingOriginal: isPlaying && !isRecording,
+isPlaingOriginal: isPlaying && !isRecording,
     saveRecording,
     isSavingRecording,
+    isCompressing,
   };
 
   return (
