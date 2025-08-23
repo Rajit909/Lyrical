@@ -1,3 +1,4 @@
+
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
@@ -17,6 +18,17 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
     ],
+  },
+  webpack: (config, { isServer }) => {
+    // This is to fix a build error for 'jsmediatags'
+    // Can be removed if the library is removed or the issue is fixed upstream.
+    if (!isServer) {
+        config.resolve.fallback = {
+            ...config.resolve.fallback,
+            'react-native-fs': false,
+        };
+    }
+    return config;
   },
 };
 
