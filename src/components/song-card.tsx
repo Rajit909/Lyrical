@@ -143,53 +143,72 @@ export function SongCard({ song }: SongCardProps) {
         onClick={handleTap}
         onContextMenu={(e) => e.preventDefault()}
     >
+      {/* Blurred Background */}
       <div className="absolute inset-0 z-0">
         <Image
           src={song.coverArt || 'https://placehold.co/800x800.png'}
           alt={`${song.title} cover art`}
           fill
-          className="object-cover"
-          data-ai-hint="album cover"
+          className="object-cover blur-2xl scale-110"
+          data-ai-hint="album cover background"
           priority
         />
-        <div className={cn(
-            "absolute inset-0 bg-gradient-to-t from-black/80 via-black/50 to-transparent transition-opacity duration-500",
-            lyricsVisible ? "opacity-0" : "opacity-100"
-        )}></div>
+        <div className="absolute inset-0 bg-black/60"></div>
       </div>
       
-      <div className="relative z-10 flex h-full flex-col items-center justify-end p-4 pt-24 pb-48 text-white">
-        <button 
-          onClick={handleFavoriteClick} 
-          className="absolute top-24 right-4 z-30 p-2"
-        >
-          {song.isFavorite ? (
-            <Heart className="h-8 w-8 text-red-500/80" fill="currentColor" />
-          ) : (
-             showHeart && <Heart className="h-8 w-8 text-red-500/80 animate-in fade-in-0 zoom-in-75" fill="currentColor" />
-          )}
-           {!song.isFavorite && !showHeart && (
-             <Heart className="h-8 w-8 text-white/70" />
-           )}
-        </button>
+      {/* Main Content Area */}
+      <div className="relative z-10 flex h-full flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
+        
+        {/* Album Art */}
+        <div className={cn(
+            "relative w-full max-w-[70vw] aspect-square transition-all duration-500 ease-in-out",
+            lyricsVisible ? 'max-w-[40vw] -translate-y-12' : ''
+        )}>
+            <Image
+                src={song.coverArt || 'https://placehold.co/800x800.png'}
+                alt={`${song.title} cover art`}
+                fill
+                className="object-cover rounded-lg shadow-2xl"
+                data-ai-hint="album cover"
+                priority
+            />
+             <div 
+                onClick={handleFavoriteClick} 
+                className="absolute -top-2 -right-2 z-30 p-2 cursor-pointer"
+             >
+                {song.isFavorite ? (
+                    <Heart className="h-8 w-8 text-red-500/80 drop-shadow-lg" fill="currentColor" />
+                ) : (
+                    showHeart ? (
+                    <Heart className="h-8 w-8 text-red-500/80 animate-in fade-in-0 zoom-in-75 drop-shadow-lg" fill="currentColor" />
+                    ) : (
+                    <Heart className="h-8 w-8 text-white/70 hover:text-white/90 transition-colors drop-shadow-lg" />
+                    )
+                )}
+            </div>
+        </div>
 
+        {/* Show/Hide Lyrics Button */}
         {song.lyrics && (
-           <Button
-            variant="ghost"
-            className="z-10 text-white/80 hover:text-white"
-            onClick={(e) => {
-              e.stopPropagation();
-              toggleLyrics();
-            }}
-          >
-            {lyricsVisible ? 'Hide Lyrics' : 'Show Lyrics'}
-          </Button>
+           <div className="absolute bottom-48">
+             <Button
+                variant="ghost"
+                className="z-10 text-white/80 hover:text-white backdrop-blur-sm bg-white/10 rounded-full"
+                onClick={(e) => {
+                e.stopPropagation();
+                toggleLyrics();
+                }}
+            >
+                {lyricsVisible ? 'Hide Lyrics' : 'Show Lyrics'}
+            </Button>
+           </div>
         )}
       </div>
 
+      {/* Lyrics Overlay */}
       {lyricsVisible && isCurrentSong && (
          <div 
-          className="absolute inset-0 bg-black/70 backdrop-blur-sm z-20"
+          className="absolute inset-0 bg-black/0 z-20"
           onClick={(e) => {
             e.stopPropagation();
             handleTap();
