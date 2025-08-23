@@ -159,6 +159,21 @@ export function SongCard({ song }: SongCardProps) {
       {/* Main Content Area */}
       <div className="relative z-10 flex h-full flex-col items-center justify-center p-4 pt-24 pb-48 text-white">
         
+        <div 
+            onClick={handleFavoriteClick} 
+            className="absolute top-24 right-4 z-30 p-2 cursor-pointer"
+        >
+            {song.isFavorite ? (
+                <Heart className="h-8 w-8 text-red-500/80 drop-shadow-lg" fill="currentColor" />
+            ) : (
+                showHeart ? (
+                <Heart className="h-8 w-8 text-red-500/80 animate-in fade-in-0 zoom-in-75 drop-shadow-lg" fill="currentColor" />
+                ) : (
+                <Heart className="h-8 w-8 text-white/70 hover:text-white/90 transition-colors drop-shadow-lg" />
+                )
+            )}
+        </div>
+
         {/* Album Art */}
         <div className={cn(
             "relative w-full max-w-[70vw] aspect-square transition-all duration-500 ease-in-out",
@@ -172,20 +187,6 @@ export function SongCard({ song }: SongCardProps) {
                 data-ai-hint="album cover"
                 priority
             />
-             <div 
-                onClick={handleFavoriteClick} 
-                className="absolute -top-2 -right-2 z-30 p-2 cursor-pointer"
-             >
-                {song.isFavorite ? (
-                    <Heart className="h-8 w-8 text-red-500/80 drop-shadow-lg" fill="currentColor" />
-                ) : (
-                    showHeart ? (
-                    <Heart className="h-8 w-8 text-red-500/80 animate-in fade-in-0 zoom-in-75 drop-shadow-lg" fill="currentColor" />
-                    ) : (
-                    <Heart className="h-8 w-8 text-white/70 hover:text-white/90 transition-colors drop-shadow-lg" />
-                    )
-                )}
-            </div>
         </div>
 
         {/* Show/Hide Lyrics Button */}
