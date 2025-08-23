@@ -27,6 +27,7 @@ import { generateTimedLyrics } from '@/ai/flows/generate-timed-lyrics';
 import { generateBanner } from '@/ai/flows/generate-banner';
 import { Sparkles, Loader2, Timer, Image as ImageIcon } from 'lucide-react';
 import Image from 'next/image';
+import { AddSongData } from '@/lib/types';
 
 const ACCEPTED_AUDIO_TYPES = ['audio/mpeg', 'audio/wav', 'audio/ogg'];
 
@@ -175,7 +176,7 @@ export function AddSongSheet({ children }: { children: ReactNode }) {
   const onSubmit = async (data: FormValues) => {
     setIsSaving(true);
     try {
-        await addSong(data);
+        await addSong(data as AddSongData);
         toast({
             title: 'Song Added!',
             description: `${data.title} by ${data.artist} has been added to your library.`,

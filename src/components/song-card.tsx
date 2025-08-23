@@ -9,7 +9,6 @@ import { useEffect, useRef, useCallback, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './ui/button';
 import { Heart } from 'lucide-react';
-import { EditSongSheet } from './edit-song-sheet';
 
 interface SongCardProps {
   song: Song;
@@ -177,7 +176,8 @@ export function SongCard({ song }: SongCardProps) {
         {/* Album Art */}
         <div className={cn(
             "relative w-full max-w-[70vw] aspect-square transition-all duration-500 ease-in-out",
-            lyricsVisible ? 'max-w-[40vw] -translate-y-12' : ''
+            "md:max-w-[50vw] lg:max-w-[35vw]",
+            lyricsVisible ? 'max-w-[40vw] md:max-w-[30vw] lg:max-w-[20vw] -translate-y-12' : ''
         )}>
             <Image
                 src={song.coverArt || 'https://placehold.co/800x800.png'}

@@ -35,3 +35,13 @@ export type Recording = {
   audioSrc: string;
   createdAt: string;
 };
+
+export type AddSongData = {
+    title: string;
+    artist: string;
+    audioFile: FileList | File[];
+    lyrics?: string;
+    timedLyrics?: string;
+    coverArt?: string;
+};
+

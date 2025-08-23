@@ -5,11 +5,12 @@ import { AddSongSheet } from '@/components/add-song-sheet';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/icons';
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, Library } from 'lucide-react';
 import { PlayerControls } from './player-controls';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { RecordingsList } from './recordings-list';
 import { useMusicPlayer } from '@/context/music-player-provider';
+import { ImportSongsSheet } from './import-songs-sheet';
 
 export function Player() {
   const { setSearchTerm } = useMusicPlayer();
@@ -31,12 +32,20 @@ export function Player() {
             onChange={(e) => setSearchTerm(e.target.value)}
           />
         </div>
-        <AddSongSheet>
-          <Button className="shrink-0 rounded-full bg-primary hover:bg-primary/90">
-            <Plus className="mr-0 h-5 w-5 sm:mr-2" />
-            <span className="hidden sm:inline">Add Song</span>
-          </Button>
-        </AddSongSheet>
+        <div className='flex items-center gap-2'>
+            <ImportSongsSheet>
+                <Button variant="outline" className="shrink-0 rounded-full bg-primary/20 text-primary border-primary/50 hover:bg-primary/30 hover:text-primary">
+                    <Library className="mr-0 h-5 w-5 sm:mr-2" />
+                    <span className="hidden sm:inline">Import</span>
+                </Button>
+            </ImportSongsSheet>
+            <AddSongSheet>
+              <Button className="shrink-0 rounded-full bg-primary hover:bg-primary/90">
+                <Plus className="mr-0 h-5 w-5 sm:mr-2" />
+                <span className="hidden sm:inline">Add Song</span>
+              </Button>
+            </AddSongSheet>
+        </div>
       </header>
 
       <Tabs defaultValue="player" className="h-full w-full">

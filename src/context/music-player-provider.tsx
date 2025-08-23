@@ -11,18 +11,9 @@ import {
   type ReactNode,
   useMemo,
 } from 'react';
-import type { Song, TimedLyric } from '@/lib/types';
+import type { Song, TimedLyric, AddSongData } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { parseLRC } from '@/lib/utils';
-
-type AddSongData = {
-    title: string;
-    artist: string;
-    audioFile: FileList;
-    lyrics?: string;
-    timedLyrics?: string;
-    coverArt?: string;
-};
 
 type UpdateSongData = {
     title?: string;
@@ -247,7 +238,15 @@ export function MusicPlayerProvider({ children }: { children: ReactNode }) {
     const formData = new FormData();
     formData.append('title', data.title);
     formData.append('artist', data.artist);
-    formData.append('audioFile', data.audioFile[0]);
+    
+    // Handle both FileList and File[]
+    const audioFile = Array.isArray(data.audioFile) ? data.audioFile[0] : data.audioFile.item(0);
+    if (audioFile) {
+        formData.append('audioFile', audioFile);
+    } else {
+        throw new Error('No audio file provided');
+    }
+
     formData.append('lyrics', data.lyrics || '');
     formData.append('timedLyrics', data.timedLyrics || '');
     formData.append('coverArt', data.coverArt || 'https://placehold.co/800x800.png');
