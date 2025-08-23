@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
     if (!isServer) {
         config.resolve.fallback = {
             ...config.resolve.fallback,
-            'fs': false,
+            fs: false,
             'react-native-fs': false,
         };
     }
