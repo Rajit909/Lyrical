@@ -21,7 +21,8 @@ const nextConfig: NextConfig = {
   },
   webpack: (config, { isServer }) => {
     // This is to fix a build error for 'jsmediatags'
-    // Can be removed if the library is removed or the issue is fixed upstream.
+    // It attempts to import a module ('react-native-fs') that is not available in the web environment.
+    // By setting it to `false` in the fallback configuration, we tell Webpack to treat it as an empty module on the client-side.
     if (!isServer) {
         config.resolve.fallback = {
             ...config.resolve.fallback,
